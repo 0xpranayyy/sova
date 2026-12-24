@@ -43,13 +43,8 @@ struct StepHeader: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(headline)
-                .font(.hero(compact ? 36 : 44, weight: .heavy))
-                .tracking(compact ? -1.6 : -2)
-                .lineSpacing(-6)
+            HeadlineLines(text: headline, size: compact ? 36 : 44)
                 .foregroundStyle(harmony.ink)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
             Text(detail)
                 .font(.allo(size: 17, weight: .semibold, relativeTo: .body))
                 .foregroundStyle(harmony.mute)
@@ -64,6 +59,26 @@ struct StepHeader: View {
         .frame(maxWidth: 620, alignment: .leading)
         .frame(maxWidth: .infinity)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+    }
+}
+
+/// A headline of set lines, sitting closer together than text lines do.
+struct HeadlineLines: View {
+    let text: String
+    let size: CGFloat
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: size * -0.16) {
+            ForEach(Array(text.components(separatedBy: "\n").enumerated()), id: \.offset) { _, line in
+                Text(line)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+            }
+        }
+        .font(.hero(size, weight: .heavy))
+        .tracking(size * -0.045)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 }
 

@@ -1,11 +1,10 @@
 import SwiftUI
 import SwiftData
 
-/// Make or edit a task, in the same sticker style as rituals and goals: a
-/// live card up top, quick choices instead of form rows, and a big button
-/// docked at the bottom. Typing "tomorrow 6pm !!" offers to fill it all in.
+/// Make or edit a task. What you type is the poster's headline; the slip, a
+/// clock and its goal stand behind the sheet as you choose them. Typing
+/// "tomorrow 6pm !!" offers to fill it all in.
 struct TaskEditor: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let task: TaskItem?
 
     @Environment(\.modelContext) private var context
@@ -26,11 +25,11 @@ struct TaskEditor: View {
     @State private var checklist: [ChecklistItem]
     @State private var checklistDraft = ""
     @State private var confirmDelete = false
-    @State private var wiggle = 0
+    @State private var hops = 0
     @State private var breakingDown = false
-    @FocusState private var focus: Field?
-
-    private enum Field: Hashable { case title, notes, checklist }
+    @State private var breakdownFailed = false
+    @FocusState private var nameFocused: Bool
+    @FocusState private var stepFocused: Bool
 
     enum DayChoice: Hashable, CaseIterable {
         case today, tomorrow, weekend, nextWeek, custom, none
@@ -160,137 +159,133 @@ struct TaskEditor: View {
     }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    preview
+        EditorPage(caption: task == nil ? String(localized: "New task") : String(localized: "Edit task"),
+                   tone: tone, things: things, happy: !trimmedTitle.isEmpty, hops: hops,
+                   save: EditorSave(title: task == nil ? String(localized: "Add task") : String(localized: "Save changes"),
+                                    missing: trimmedTitle.isEmpty ? String(localized: "Write what needs doing") : nil,
+                                    action: save),
+                   onClose: { dismiss() }) {
+            EditorTitle(placeholder: String(localized: "What needs doing?"), text: $title, detail: summary,
+                        tone: tone, focused: $nameFocused)
+        } content: {
+            if let parsed { understood(parsed) }
 
-                    VStack(alignment: .leading, spacing: 12) {
-                        VStack(alignment: .leading, spacing: 10) {
-                            TextField(String(localized: "What needs doing?"), text: $title, axis: .vertical)
-                                .font(.allo(size: 24, weight: .heavy, relativeTo: .title2))
-                                .tracking(-0.6)
-                                .foregroundStyle(Color.ink)
-                                .lineLimit(1...3)
-                                .focused($focus, equals: .title)
-                                .submitLabel(.done)
-                            Divider().overlay(Color.hairline)
-                            TextField(String(localized: "Add a note"), text: $notes, axis: .vertical)
-                                .font(.allo(size: 16, weight: .semibold, relativeTo: .body))
-                                .foregroundStyle(Color.ink)
-                                .lineLimit(1...6)
-                                .focused($focus, equals: .notes)
-                        }
-                        .surface(cornerRadius: 26, padding: 18)
+            EditorCard(title: String(localized: "When"), value: whenText,
+                       footer: day == .none ? String(localized: "It'll wait on Today until you get to it.") : nil) {
+                when
+            }
 
-                        if let parsed { understood(parsed) }
-                    }
-                    .animation(.spring(response: 0.35, dampingFraction: 0.85), value: parsed)
-
-                    EditorCard(title: String(localized: "Checklist"),
-                               footer: checklist.isEmpty ? String(localized: "Optional. Small steps inside this task.")
-                                                         : String(localized: "\(checklist.filter(\.done).count) of \(checklist.count) done")) {
-                        checklistEditor
-                    }
-
-                    EditorCard(title: String(localized: "When"), footer: whenFooter) {
-                        VStack(alignment: .leading, spacing: 14) {
-                            FlowChips(choices: DayChoice.allCases, selection: $day, tone: tone) { $0.label }
-                            if day == .custom {
-                                // An overdue task keeps its own day in range, so
-                                // opening it never moves the date by itself.
-                                DatePicker(String(localized: "Date"), selection: $date,
-                                           in: min(Date.now.startOfDay, task?.dueDate?.startOfDay ?? .now)..., displayedComponents: .date)
-                                    .datePickerStyle(.graphical)
-                                    .tint(tone == .yellow || tone == .lime ? tone.onPage : tone.fill)
-                                    .transition(.opacity.combined(with: .move(edge: .top)))
-                            }
-                            if day != .none {
-                                Divider().overlay(Color.hairline)
-                                HStack(spacing: 8) {
-                                    Image(systemName: "clock.fill")
-                                        .font(.system(size: 13, weight: .bold))
-                                        .foregroundStyle(Color.inkSecondary)
-                                    MonoCaps(String(localized: "Time"))
-                                }
-                                FlowChips(choices: TimeChoice.allCases, selection: $time, tone: tone) { $0.label }
-                                if time == .custom {
-                                    DatePicker(String(localized: "Time"), selection: $clock, displayedComponents: .hourAndMinute)
-                                        .datePickerStyle(.wheel)
-                                        .labelsHidden()
-                                        .frame(maxWidth: .infinity)
-                                        .frame(height: 150)
-                                        .clipped()
-                                        .transition(.opacity)
-                                }
-                            }
-                        }
-                    }
-
-                    if day != .none {
-                        EditorCard(title: String(localized: "Repeat")) {
-                            FlowChips(choices: RepeatRule.allCases, selection: $repeatRule, tone: tone) { $0.label }
-                        }
-                        .transition(.opacity)
-                    }
-
-                    EditorCard(title: String(localized: "Priority")) {
-                        priorityTiles
-                    }
-
-                    if !goals.isEmpty {
-                        EditorCard(title: String(localized: "Goal"),
-                                   footer: String(localized: "Finishing it counts toward the goal.")) {
-                            goalChips
-                        }
-                    }
-
-                    EditorCard(title: String(localized: "Color")) {
-                        TonePicker(selection: $accent)
-                    }
-
-                    if task != nil {
-                        Button(role: .destructive) { confirmDelete = true } label: {
-                            Label(String(localized: "Delete task"), systemImage: "trash")
-                                .font(.allo(size: 16, weight: .heavy, relativeTo: .body))
-                                .foregroundStyle(Color.ember)
-                                .frame(maxWidth: .infinity, minHeight: 54)
-                                .background(Color.ember.opacity(0.1), in: .capsule)
-                        }
-                        .buttonStyle(.pressable)
-                    }
+            if day != .none {
+                EditorCard(title: String(localized: "Repeat")) {
+                    FlowChips(choices: RepeatRule.allCases, selection: $repeatRule, tone: tone) { $0.label }
                 }
-                .readableColumn()
-                .padding(.horizontal, 16)
-                .padding(.top, 4)
-                .padding(.bottom, 16)
-                .animation(.spring(response: 0.4, dampingFraction: 0.85), value: day)
-                .animation(.spring(response: 0.4, dampingFraction: 0.85), value: time)
+                .transition(.opacity)
             }
-            .scrollIndicators(.hidden)
-            .scrollDismissesKeyboard(.interactively)
-            .background { CanvasBackground() }
-            .safeAreaInset(edge: .bottom) {
-                EditorSaveBar(title: task == nil ? String(localized: "Add task") : String(localized: "Save changes"),
-                              tone: tone, enabled: !trimmedTitle.isEmpty,
-                              hint: String(localized: "Write what needs doing first"), action: save)
+
+            EditorCard(title: String(localized: "Priority")) {
+                ChoiceTiles(options: [
+                    .init(value: .low, title: String(localized: "Low"), symbol: "leaf.fill", tone: .mint),
+                    .init(value: .medium, title: String(localized: "Medium"), symbol: "exclamationmark.2", tone: .yellow),
+                    .init(value: .high, title: String(localized: "High"), symbol: "exclamationmark.3", tone: .pink),
+                ], selection: $priority)
             }
-            .navigationTitle(task == nil ? String(localized: "New Task") : String(localized: "Edit Task"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { EditorCloseButton { dismiss() } }
-            .confirmationDialog(String(localized: "Delete this task?"), isPresented: $confirmDelete,
-                                titleVisibility: .visible) {
-                Button(String(localized: "Delete Task"), role: .destructive, action: delete)
+
+            EditorCard(title: String(localized: "Steps"),
+                       value: checklist.isEmpty ? nil : String(localized: "\(checklist.filter(\.done).count) of \(checklist.count) done")) {
+                checklistEditor
             }
-            .onChange(of: day) { _, choice in
-                if let picked = choice.day { date = picked }
-                if choice == .none { repeatRule = .none }
+
+            EditorCard(title: String(localized: "Note")) {
+                TextField(String(localized: "Anything to remember"), text: $notes, axis: .vertical)
+                    .font(.allo(size: 17, weight: .semibold, relativeTo: .body))
+                    .foregroundStyle(Color.ink)
+                    .lineLimit(2...6)
             }
-            .onAppear { if task == nil { focus = .title } }
-            .onChange(of: title, initial: true) { parsed = parse() }
+
+            if !goals.isEmpty {
+                EditorCard(title: String(localized: "Goal"),
+                           footer: goal == nil ? nil : String(localized: "Finishing it counts toward the goal.")) {
+                    goalChips
+                }
+            }
+
+            EditorCard(title: String(localized: "Color")) {
+                TonePicker(selection: $accent)
+            }
+
+            if task != nil {
+                EditorDeleteButton(title: String(localized: "Delete task")) { confirmDelete = true }
+            }
         }
-        .tint(Color.ink)
+        .animation(.spring(response: 0.4, dampingFraction: 0.85), value: day)
+        .animation(.spring(response: 0.4, dampingFraction: 0.85), value: time)
+        .animation(.spring(response: 0.35, dampingFraction: 0.85), value: parsed)
+        .confirmationDialog(String(localized: "Delete this task?"), isPresented: $confirmDelete,
+                            titleVisibility: .visible) {
+            Button(String(localized: "Delete Task"), role: .destructive, action: delete)
+        }
+        .onChange(of: day) { _, choice in
+            if let picked = choice.day { date = picked }
+            if choice == .none { repeatRule = .none }
+        }
+        .onAppear { if task == nil { nameFocused = true } }
+        .onChange(of: title, initial: true) {
+            parsed = parse()
+            breakdownFailed = false
+        }
     }
+
+    // MARK: The poster
+
+    private var things: [StepThing] {
+        [.paper("task")]
+            + (hasTime ? [.clock("time", chosenDue ?? clock)] : [])
+            + (goal.map { [.card("goal", symbol: $0.symbol, tone: StickerTone($0.accent))] } ?? [])
+    }
+
+    private var summary: String {
+        var parts: [String] = [chosenDue?.relativeDayText(includingTime: hasTime) ?? String(localized: "Someday")]
+        if repeatRule != .none && day != .none { parts.append(repeatRule.label) }
+        if priority != .low { parts.append(priority == .high ? String(localized: "High priority") : String(localized: "Medium priority")) }
+        if let goal { parts.append(goal.title) }
+        return parts.joined(separator: " · ")
+    }
+
+    // MARK: When
+
+    private var when: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            FlowChips(choices: DayChoice.allCases, selection: $day, tone: tone) { $0.label }
+            if day == .custom {
+                // An overdue task keeps its own day in range, so
+                // opening it never moves the date by itself.
+                DatePicker(String(localized: "Date"), selection: $date,
+                           in: min(Date.now.startOfDay, task?.dueDate?.startOfDay ?? .now)..., displayedComponents: .date)
+                    .datePickerStyle(.graphical)
+                    .tint(tone.control)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+            if day != .none {
+                Text("What time?")
+                    .font(.allo(size: 15, weight: .semibold, relativeTo: .subheadline))
+                    .foregroundStyle(Color.inkSecondary)
+                    .padding(.top, 4)
+                    .padding(.leading, 2)
+                FlowChips(choices: TimeChoice.allCases, selection: $time, tone: tone) { $0.label }
+                if time == .custom {
+                    DatePicker(String(localized: "Time"), selection: $clock, displayedComponents: .hourAndMinute)
+                        .datePickerStyle(.wheel)
+                        .labelsHidden()
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 150)
+                        .clipped()
+                        .transition(.opacity)
+                }
+            }
+        }
+    }
+
+    // MARK: Steps
 
     private var checklistEditor: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -341,32 +336,15 @@ struct TaskEditor: View {
                 TextField(checklist.isEmpty ? String(localized: "Add a step") : String(localized: "Next step"),
                           text: $checklistDraft)
                     .font(.allo(size: 16, weight: .semibold, relativeTo: .body))
-                    .focused($focus, equals: .checklist)
+                    .focused($stepFocused)
                     .submitLabel(.next)
                     .onSubmit(addChecklistItem)
             }
             .frame(minHeight: 36)
 
             if StepSuggester.isAvailable && !trimmedTitle.isEmpty && checklist.count < 3 {
-                Button(action: breakItDown) {
-                    HStack(spacing: 8) {
-                        if breakingDown {
-                            ProgressView().tint(StickerTone.indigo.deep)
-                        } else {
-                            Image(systemName: "sparkles").font(.system(size: 14, weight: .heavy))
-                        }
-                        Text(breakingDown ? String(localized: "Thinking…") : String(localized: "Break it down"))
-                            .font(.allo(size: 15, weight: .heavy, relativeTo: .subheadline))
-                    }
-                    .foregroundStyle(StickerTone.indigo.deep)
-                    .padding(.horizontal, 16)
-                    .frame(height: 40)
-                    .background(StickerTone.indigo.fill, in: .capsule)
-                }
-                .buttonStyle(.pressable)
-                .disabled(breakingDown)
-                .padding(.top, 6)
-                .accessibilityHint(String(localized: "Uses Apple Intelligence on your iPhone"))
+                SuggestStepsButton(title: String(localized: "Break it down"), busy: breakingDown,
+                                   failed: breakdownFailed, action: breakItDown)
                 .transition(.scale.combined(with: .opacity))
             }
         }
@@ -400,13 +378,14 @@ struct TaskEditor: View {
     private func breakItDown() {
         guard !breakingDown, !trimmedTitle.isEmpty else { return }
         breakingDown = true
+        breakdownFailed = false
         Haptics.soft(0.5)
         Task {
             let steps = (try? await StepSuggester.suggest(for: trimmedTitle, notes: notes)) ?? []
             breakingDown = false
             guard !steps.isEmpty else {
-                focus = .checklist
-                router.show(Toast(message: String(localized: "Couldn't think of steps right now. Add the first one yourself.")))
+                stepFocused = true
+                breakdownFailed = true
                 return
             }
             let existing = Set(checklist.map { $0.title.lowercased() })
@@ -424,14 +403,14 @@ struct TaskEditor: View {
         guard !title.isEmpty else { return }
         withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { checklist.append(ChecklistItem(title: title)) }
         checklistDraft = ""
-        focus = .checklist
+        stepFocused = true
         Haptics.pop(0.4)
     }
 
-    private var whenFooter: String? {
-        guard let due = chosenDue else { return String(localized: "It'll wait on Today until you get to it.") }
-        return due.formatted(.dateTime.weekday(.wide).day().month(.wide))
-            + (hasTime ? " · " + due.formatted(date: .omitted, time: .shortened) : "")
+    private var whenText: String? {
+        guard let due = chosenDue else { return nil }
+        return due.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+            + (hasTime ? ", " + due.formatted(date: .omitted, time: .shortened) : "")
     }
 
     // MARK: Understood from the title
@@ -462,7 +441,7 @@ struct TaskEditor: View {
             .foregroundStyle(StickerTone.indigo.deep)
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
-            .background(StickerTone.indigo.fill, in: .rect(cornerRadius: 20, style: .continuous))
+            .background(StickerTone.indigo.fill, in: .rect(cornerRadius: Radius.card, style: .continuous))
         }
         .buttonStyle(.pressable)
         .transition(.move(edge: .top).combined(with: .opacity))
@@ -486,40 +465,11 @@ struct TaskEditor: View {
             if parsed.repeatRule != .none { repeatRule = parsed.repeatRule }
             if let i = parsed.goalIndex, goals.indices.contains(i) { goal = goals[i] }
         }
-        wiggle += 1
+        hops += 1
         Haptics.pop()
     }
 
-    // MARK: Priority and goal
-
-    private var priorityTiles: some View {
-        HStack(spacing: 8) {
-            ForEach(Priority.allCases) { level in
-                let on = priority == level
-                let sticker: StickerTone = switch level {
-                case .low: .mint
-                case .medium: .orange
-                case .high: .pink
-                }
-                Button {
-                    withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) { priority = level }
-                } label: {
-                    VStack(spacing: 4) {
-                        Text(level.marks.isEmpty ? "·" : level.marks)
-                            .font(.allo(size: 20, weight: .heavy))
-                        Text(level.label)
-                            .font(.allo(size: 13, weight: .heavy, relativeTo: .caption))
-                    }
-                    .foregroundStyle(on ? sticker.deep : Color.inkSecondary)
-                    .frame(maxWidth: .infinity, minHeight: 64)
-                    .background(on ? sticker.fill : Color.well, in: .rect(cornerRadius: 18, style: .continuous))
-                }
-                .buttonStyle(.pressable)
-                .accessibilityAddTraits(on ? .isSelected : [])
-            }
-        }
-        .sovaFeedback(.selection, trigger: priority)
-    }
+    // MARK: Goal
 
     private var goalChips: some View {
         FlowLayout(spacing: 8) {
@@ -530,96 +480,14 @@ struct TaskEditor: View {
     }
 
     private func goalChip(_ option: Goal?) -> some View {
-        let on = goal?.persistentModelID == option?.persistentModelID
-        let sticker = option.map { StickerTone($0.accent) } ?? .indigo
-        return Button {
+        ChoiceChip(title: option?.title ?? String(localized: "None"), symbol: option?.symbol,
+                   isOn: goal?.persistentModelID == option?.persistentModelID,
+                   tone: option.map { StickerTone($0.accent) } ?? .indigo) {
             withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
                 goal = option
                 if let option { accent = option.accent }
             }
-        } label: {
-            HStack(spacing: 6) {
-                Image(systemName: option?.symbol ?? "circle.slash")
-                    .font(.system(size: 13, weight: .bold))
-                Text(option?.title ?? String(localized: "None"))
-                    .font(.allo(size: 14, weight: .heavy, relativeTo: .subheadline))
-                    .lineLimit(1)
-            }
-            .foregroundStyle(on ? (sticker == .indigo ? Color.white : sticker.deep) : Color.ink)
-            .padding(.horizontal, 14)
-            .frame(height: 36)
-            .background(on ? sticker.fill : Color.well, in: .capsule)
         }
-        .buttonStyle(.pressable)
-        .accessibilityAddTraits(on ? .isSelected : [])
-    }
-
-    // MARK: The live card
-
-    private var preview: some View {
-        let ink = tone == .indigo ? Color.white : tone.deep
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 12) {
-                Circle()
-                    .strokeBorder(ink.opacity(0.55), lineWidth: 2.5)
-                    .frame(width: 28, height: 28)
-                    .padding(.top, 2)
-                VStack(alignment: .leading, spacing: 4) {
-                    MonoCaps(task == nil ? String(localized: "New task") : String(localized: "Task"), color: ink.opacity(0.7))
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        if !priority.marks.isEmpty {
-                            Text(priority.marks)
-                                .font(.allo(size: 22, weight: .heavy))
-                                .foregroundStyle(ink)
-                                .transition(.scale.combined(with: .opacity))
-                        }
-                        Text(trimmedTitle.isEmpty ? String(localized: "Your task") : (parsed?.title ?? trimmedTitle))
-                            .font(.allo(size: 22, weight: .heavy, relativeTo: .title3))
-                            .tracking(-0.6)
-                            .lineLimit(2)
-                            .opacity(trimmedTitle.isEmpty ? 0.45 : 1)
-                    }
-                }
-                Spacer(minLength: 0)
-            }
-
-            HStack(spacing: 6) {
-                if let due = chosenDue {
-                    previewChip(symbol: hasTime ? "clock.fill" : "calendar",
-                                text: due.relativeDayText(includingTime: hasTime), ink: ink)
-                } else {
-                    previewChip(symbol: "tray", text: String(localized: "Someday"), ink: ink)
-                }
-                if repeatRule != .none && day != .none {
-                    previewChip(symbol: "repeat", text: repeatRule.label, ink: ink)
-                }
-                if let goal {
-                    previewChip(symbol: goal.symbol, text: goal.title, ink: ink)
-                }
-            }
-            .lineLimit(1)
-        }
-        .foregroundStyle(ink)
-        .block(tone, cornerRadius: 30)
-        .phaseAnimator(reduceMotion ? [0] : [0, 1], trigger: wiggle) { view, phase in
-            view.rotationEffect(.degrees(phase == 1 ? 2.5 : 0)).scaleEffect(phase == 1 ? 1.03 : 1)
-        } animation: { _ in .open(0.28) }
-        .padding(6)
-        .animation(.spring(response: 0.4, dampingFraction: 0.8), value: accent)
-        .animation(.spring(response: 0.4, dampingFraction: 0.8), value: priority)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(String(localized: "Preview: \(trimmedTitle.isEmpty ? String(localized: "Your task") : trimmedTitle)"))
-    }
-
-    private func previewChip(symbol: String, text: String, ink: Color) -> some View {
-        HStack(spacing: 5) {
-            Image(systemName: symbol).font(.system(size: 11, weight: .bold))
-            Text(text).font(.allo(size: 13, weight: .heavy, relativeTo: .footnote))
-        }
-        .padding(.horizontal, 10)
-        .frame(height: 28)
-        .background(Color.white.opacity(tone == .indigo ? 0.14 : 0.5), in: .capsule)
-        .contentTransition(.opacity)
     }
 
     // MARK: Saving

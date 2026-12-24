@@ -1,10 +1,9 @@
 import SwiftUI
 import SwiftData
 
-/// Make or edit a goal. The card up top is the goal as it will look on the
-/// Goals tab, and fills in as you go.
+/// Make or edit a goal. Its name is the poster's headline, and its icon and a
+/// slip for each step stand behind the sheet.
 struct GoalEditor: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let goal: Goal?
 
     @Environment(\.modelContext) private var context
@@ -19,11 +18,11 @@ struct GoalEditor: View {
     @State private var accent: Accent
     @State private var stepDraft = ""
     @State private var newSteps: [String] = []
-    @State private var wiggle = 0
+    @State private var hops = 0
     @State private var suggesting = false
-    @FocusState private var focus: Field?
-
-    private enum Field: Hashable { case title, step, notes }
+    @State private var suggestionFailed = false
+    @FocusState private var nameFocused: Bool
+    @FocusState private var stepFocused: Bool
 
     /// Quick deadlines, or a date you pick.
     enum DeadlineChoice: Hashable, CaseIterable {
@@ -76,105 +75,76 @@ struct GoalEditor: View {
     ]
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    preview
+        EditorPage(caption: goal == nil ? String(localized: "New goal") : String(localized: "Edit goal"),
+                   tone: tone, things: things, happy: !trimmedTitle.isEmpty, hops: hops,
+                   save: EditorSave(title: goal == nil ? String(localized: "Create goal") : String(localized: "Save changes"),
+                                    missing: trimmedTitle.isEmpty ? String(localized: "Name your goal") : nil,
+                                    action: save),
+                   onClose: { dismiss() }) {
+            EditorTitle(placeholder: String(localized: "What do you want to achieve?"), text: $title,
+                        detail: summary, tone: tone, focused: $nameFocused)
+        } content: {
+            if goal == nil {
+                SuggestionChips(ideas: Self.ideas) { idea in
+                    withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) {
+                        title = idea.title
+                        symbol = idea.symbol
+                        accent = idea.accent
+                    }
+                    hops += 1
+                    Haptics.pop()
+                }
+                .padding(.bottom, -6)
+            }
 
-                    VStack(alignment: .leading, spacing: 12) {
-                        TextField(String(localized: "What do you want to achieve?"), text: $title, axis: .vertical)
-                            .font(.allo(size: 24, weight: .heavy, relativeTo: .title2))
-                            .tracking(-0.6)
-                            .foregroundStyle(Color.ink)
-                            .lineLimit(1...3)
-                            .focused($focus, equals: .title)
-                            .submitLabel(.done)
-                            .surface(cornerRadius: 26, padding: 18)
-
-                        if goal == nil {
-                            SuggestionChips(ideas: Self.ideas) { idea in
-                                withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) {
-                                    title = idea.title
-                                    symbol = idea.symbol
-                                    accent = idea.accent
-                                }
-                                wiggle += 1
-                                Haptics.pop()
+            EditorCard(title: String(localized: "Deadline"),
+                       value: hasDeadline ? deadline.formatted(.dateTime.day().month(.abbreviated).year()) : nil,
+                       footer: hasDeadline ? nil : String(localized: "No rush. You can add one later.")) {
+                VStack(alignment: .leading, spacing: 12) {
+                    FlowChips(choices: DeadlineChoice.allCases, selection: $deadlineChoice, tone: tone) { $0.label }
+                        .onChange(of: deadlineChoice) { _, choice in
+                            if let months = choice.months,
+                               let date = Calendar.current.date(byAdding: .month, value: months, to: Date.now.startOfDay) {
+                                deadline = date
                             }
                         }
-                    }
-
-                    EditorCard(title: String(localized: "Deadline"), footer: deadlineFooter) {
-                        VStack(alignment: .leading, spacing: 12) {
-                            FlowChips(choices: DeadlineChoice.allCases, selection: $deadlineChoice, tone: tone) { $0.label }
-                                .onChange(of: deadlineChoice) { _, choice in
-                                    if let months = choice.months,
-                                       let date = Calendar.current.date(byAdding: .month, value: months, to: Date.now.startOfDay) {
-                                        deadline = date
-                                    }
-                                }
-                            if deadlineChoice == .custom {
-                                DatePicker(String(localized: "Date"), selection: $deadline,
-                                           in: min(Date.now.startOfDay, goal?.deadline?.startOfDay ?? .now)..., displayedComponents: .date)
-                                    .datePickerStyle(.graphical)
-                                    .tint(tone == .yellow || tone == .lime ? tone.onPage : tone.fill)
-                                    .transition(.opacity.combined(with: .move(edge: .top)))
-                            }
-                        }
-                    }
-
-                    if goal == nil {
-                        EditorCard(title: String(localized: "Steps"),
-                                   footer: String(localized: "Optional. Your progress follows the steps you finish.")) {
-                            steps
-                        }
-                    }
-
-                    EditorCard(title: String(localized: "Why it matters")) {
-                        TextField(String(localized: "A note to future you"), text: $notes, axis: .vertical)
-                            .font(.allo(size: 16, weight: .semibold, relativeTo: .body))
-                            .lineLimit(2...6)
-                            .focused($focus, equals: .notes)
-                    }
-
-                    EditorCard(title: String(localized: "Color")) {
-                        TonePicker(selection: $accent)
-                    }
-
-                    EditorCard(title: String(localized: "Icon")) {
-                        ToneSymbolGrid(selection: $symbol, tone: tone, symbols: SymbolPicker.goalSymbols)
+                    if deadlineChoice == .custom {
+                        DatePicker(String(localized: "Date"), selection: $deadline,
+                                   in: min(Date.now.startOfDay, goal?.deadline?.startOfDay ?? .now)..., displayedComponents: .date)
+                            .datePickerStyle(.graphical)
+                            .tint(tone.control)
+                            .transition(.opacity.combined(with: .move(edge: .top)))
                     }
                 }
-                .readableColumn()
-                .padding(.horizontal, 16)
-                .padding(.top, 4)
-                .padding(.bottom, 16)
-                .animation(.spring(response: 0.4, dampingFraction: 0.85), value: deadlineChoice)
             }
-            .scrollIndicators(.hidden)
-            .scrollDismissesKeyboard(.interactively)
-            .background { CanvasBackground() }
-            .safeAreaInset(edge: .bottom) {
-                EditorSaveBar(title: goal == nil ? String(localized: "Create goal") : String(localized: "Save changes"),
-                              tone: tone, enabled: !trimmedTitle.isEmpty,
-                              hint: String(localized: "Name your goal first"), action: save)
+
+            if goal == nil {
+                EditorCard(title: String(localized: "Steps"), value: draftSteps.isEmpty ? nil : "\(draftSteps.count)",
+                           footer: String(localized: "Your progress follows the steps you finish.")) {
+                    steps
+                }
             }
-            .navigationTitle(goal == nil ? String(localized: "New Goal") : String(localized: "Edit Goal"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { EditorCloseButton { dismiss() } }
-            .onAppear {
-                if goal == nil { focus = .title }
+
+            EditorCard(title: String(localized: "Why it matters")) {
+                TextField(String(localized: "A note to future you"), text: $notes, axis: .vertical)
+                    .font(.allo(size: 17, weight: .semibold, relativeTo: .body))
+                    .foregroundStyle(Color.ink)
+                    .lineLimit(2...6)
             }
+
+            EditorLook(accent: $accent, symbol: $symbol, symbols: SymbolChoices.goalSymbols)
         }
-        .tint(Color.ink)
+        .animation(.spring(response: 0.4, dampingFraction: 0.85), value: deadlineChoice)
+        .onChange(of: title) { suggestionFailed = false }
+        .onAppear {
+            if goal == nil { nameFocused = true }
+        }
     }
 
-    private var deadlineFooter: String {
-        guard hasDeadline else { return String(localized: "No rush. You can add one later.") }
-        let days = Calendar.current.dateComponents([.day], from: Date.now.startOfDay, to: deadline.startOfDay).day ?? 0
-        return deadline.formatted(.dateTime.weekday(.abbreviated).day().month(.wide).year())
-            + " · " + (days == 0 ? String(localized: "today") : days == 1 ? String(localized: "tomorrow")
-                         : String(localized: "\(days) days from today"))
+    /// Its card, and a slip per step (as many as fit beside the owl).
+    private var things: [StepThing] {
+        let count: Int = goal?.steps.count ?? draftSteps.count
+        return [.card("goal-" + symbol, symbol: symbol, tone: tone)] + (0..<min(count, 2)).map { .paper("step\($0)") }
     }
 
     // MARK: Steps
@@ -185,7 +155,7 @@ struct GoalEditor: View {
                 HStack(spacing: 12) {
                     Text("\(index + 1)")
                         .font(.allo(size: 13, weight: .heavy, relativeTo: .footnote).monospacedDigit())
-                        .foregroundStyle(tone == .indigo ? Color.white : tone.deep)
+                        .foregroundStyle(tone.deep)
                         .frame(width: 26, height: 26)
                         .background(tone.fill, in: .circle)
                     Text(step)
@@ -203,7 +173,6 @@ struct GoalEditor: View {
                             .contentShape(Circle().inset(by: -7))
                     }
                     .buttonStyle(.pressable)
-                    .accessibilityLabel(String(localized: "Remove step"))
                     .accessibilityLabel(String(localized: "Remove \(step)"))
                 }
                 .transition(.move(edge: .top).combined(with: .opacity))
@@ -218,13 +187,13 @@ struct GoalEditor: View {
                 TextField(newSteps.isEmpty ? String(localized: "First step") : String(localized: "Next step"),
                           text: $stepDraft)
                     .font(.allo(size: 16, weight: .semibold, relativeTo: .body))
-                    .focused($focus, equals: .step)
+                    .focused($stepFocused)
                     .submitLabel(.next)
                     .onSubmit(addStep)
                 if !trimmedDraft.isEmpty {
                     Button(String(localized: "Add"), action: addStep)
                         .font(.allo(size: 14, weight: .heavy, relativeTo: .footnote))
-                        .foregroundStyle(tone == .indigo ? Color.white : tone.deep)
+                        .foregroundStyle(tone.deep)
                         .padding(.horizontal, 14)
                         .frame(height: 32)
                         .background(tone.fill, in: .capsule)
@@ -235,25 +204,8 @@ struct GoalEditor: View {
             .frame(minHeight: 34)
 
             if StepSuggester.isAvailable && !trimmedTitle.isEmpty {
-                Button(action: suggestSteps) {
-                    HStack(spacing: 8) {
-                        if suggesting {
-                            ProgressView().tint(StickerTone.indigo.deep)
-                        } else {
-                            Image(systemName: "sparkles").font(.system(size: 14, weight: .heavy))
-                        }
-                        Text(suggesting ? String(localized: "Thinking…") : String(localized: "Suggest steps"))
-                            .font(.allo(size: 15, weight: .heavy, relativeTo: .subheadline))
-                    }
-                    .foregroundStyle(StickerTone.indigo.deep)
-                    .padding(.horizontal, 16)
-                    .frame(height: 40)
-                    .background(StickerTone.indigo.fill, in: .capsule)
-                }
-                .buttonStyle(.pressable)
-                .disabled(suggesting)
-                .padding(.top, 6)
-                .accessibilityHint(String(localized: "Uses Apple Intelligence on your iPhone"))
+                SuggestStepsButton(title: String(localized: "Suggest steps"), busy: suggesting,
+                                   failed: suggestionFailed, action: suggestSteps)
                 .transition(.scale.combined(with: .opacity))
             }
         }
@@ -264,12 +216,13 @@ struct GoalEditor: View {
     private func suggestSteps() {
         guard !suggesting, !trimmedTitle.isEmpty else { return }
         suggesting = true
+        suggestionFailed = false
         Haptics.soft(0.5)
         Task {
             let steps = (try? await StepSuggester.suggest(for: trimmedTitle, notes: notes)) ?? []
             suggesting = false
             guard !steps.isEmpty else {
-                router.show(Toast(message: String(localized: "Couldn't think of steps right now. Try a clearer goal.")))
+                suggestionFailed = true
                 return
             }
             let existing = Set(newSteps.map { $0.lowercased() })
@@ -286,60 +239,11 @@ struct GoalEditor: View {
         guard !trimmedDraft.isEmpty else { return }
         withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { newSteps.append(trimmedDraft) }
         stepDraft = ""
-        focus = .step
+        stepFocused = true
         Haptics.pop()
     }
 
-    // MARK: The live card
-
-    private var preview: some View {
-        let ink = tone == .indigo ? Color.white : tone.deep
-        let count = goal?.steps.count ?? draftSteps.count
-        return VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top) {
-                Image(systemName: symbol)
-                    .font(.system(size: 21, weight: .semibold))
-                    .foregroundStyle(tone == .indigo ? tone.deep : tone.fill)
-                    .frame(width: 46, height: 46)
-                    .background(tone == .indigo ? Color.white.opacity(0.15) : tone.deep,
-                                in: .rect(cornerRadius: 15, style: .continuous))
-                    .contentTransition(.symbolEffect(.replace))
-                Spacer()
-                HStack(alignment: .firstTextBaseline, spacing: 0) {
-                    Text(Int(((goal?.progress ?? 0) * 100).rounded()), format: .number)
-                        .font(.hero(46, weight: .heavy))
-                        .tracking(-2)
-                    Text("%").font(.hero(22, weight: .heavy)).opacity(0.5)
-                }
-            }
-            Text(trimmedTitle.isEmpty ? String(localized: "Your goal") : trimmedTitle)
-                .font(.allo(size: 22, weight: .heavy, relativeTo: .title3))
-                .tracking(-0.6)
-                .lineLimit(2)
-                .opacity(trimmedTitle.isEmpty ? 0.45 : 1)
-                .padding(.top, 8)
-            MonoCaps(previewCaption, color: ink.opacity(0.75))
-                .padding(.top, 4)
-            HStack(spacing: 4) {
-                ForEach(0..<max(count, 1), id: \.self) { _ in
-                    Capsule().fill(ink.opacity(0.18)).frame(height: 8)
-                }
-            }
-            .padding(.top, 12)
-        }
-        .foregroundStyle(ink)
-        .block(tone, cornerRadius: 30)
-        .phaseAnimator(reduceMotion ? [0] : [0, 1], trigger: wiggle) { view, phase in
-            view.rotationEffect(.degrees(phase == 1 ? 2.5 : 0)).scaleEffect(phase == 1 ? 1.03 : 1)
-        } animation: { _ in .open(0.28) }
-        .padding(.horizontal, 6)
-        .padding(.vertical, 6)
-        .animation(.spring(response: 0.4, dampingFraction: 0.8), value: accent)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(String(localized: "Preview: \(trimmedTitle.isEmpty ? String(localized: "Your goal") : trimmedTitle)"))
-    }
-
-    private var previewCaption: String {
+    private var summary: String {
         var parts: [String] = []
         if hasDeadline {
             let days = Calendar.current.dateComponents([.day], from: Date.now.startOfDay, to: deadline.startOfDay).day ?? 0
@@ -382,34 +286,5 @@ struct GoalEditor: View {
             router.show(Toast(message: String(localized: "Goal created. You've got this.")))
         }
         dismiss()
-    }
-}
-
-/// Choices as wrapping capsules; the chosen one in the goal's color.
-struct FlowChips<Choice: Hashable>: View {
-    let choices: [Choice]
-    @Binding var selection: Choice
-    let tone: StickerTone
-    let label: (Choice) -> String
-
-    var body: some View {
-        FlowLayout(spacing: 8) {
-            ForEach(choices, id: \.self) { choice in
-                let on = selection == choice
-                Button {
-                    withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) { selection = choice }
-                } label: {
-                    Text(label(choice))
-                        .font(.allo(size: 14, weight: .heavy, relativeTo: .subheadline))
-                        .foregroundStyle(on ? (tone == .indigo ? Color.white : tone.deep) : Color.ink)
-                        .padding(.horizontal, 14)
-                        .frame(height: 36)
-                        .background(on ? tone.fill : Color.well, in: .capsule)
-                }
-                .buttonStyle(.pressable)
-                .accessibilityAddTraits(on ? .isSelected : [])
-            }
-        }
-        .sovaFeedback(.selection, trigger: selection)
     }
 }

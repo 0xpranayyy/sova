@@ -83,13 +83,14 @@ Give a goal a deadline, break it into steps and link tasks to it. Every step you
 
 | | |
 | :-- | :-- |
-| **Today** | A greeting, the owl inside a ring that fills as you finish things, one **Up Next** card, today's rituals as sticker tiles, overdue and open tasks, and what you've done |
+| **Today** | A poster in the color of the hour with what's left standing beside the owl, one **Up Next** card, today's rituals as two-part cards, overdue and open tasks, and what you've done |
 | **Tasks** | A Tasks tab with everything grouped into Overdue, Today, Tomorrow, the days ahead, Later and Someday, under a folder per day with a sheet of paper for every task. Tap a day to see just that one. Natural-language capture, repeats (daily, weekdays, weekly, monthly, yearly), alerts at the time or a few minutes before, swipe to finish or push to tomorrow, and Undo everywhere |
 | **Rituals** | Weekday schedules, morning / afternoon / evening / anytime groups, 🔥 streaks and a garden that grows a flower for every full day |
 | **Goals** | Every goal as a flag climbing one mountain, deadlines, numbered steps, linked tasks, a big percentage and archiving |
 | **Insights** | Your week as a constellation, a 17-week activity calendar and which rituals you keep most |
 | **Badges** | Nine cards of the owl in costume to collect. Each opens on its own poster with what it takes, how close you are, and a designed image to share |
-| **Editors** | Every task, ritual and goal is made on a live sticker preview, with quick choices instead of form rows |
+| **Editors** | Every task, ritual and goal is written straight onto a poster in its own color, with its icon, clock and steps standing beside the owl as you choose them |
+| **Settings** | One card per setting, app icons and appearance as pictures, and the owl at both ends of the page |
 | **Widgets** | Today, **My Day** (large, with tasks and rituals you tick right there), Rituals and Lock Screen |
 | **Siri** | "Add a task in Sova", "Tick off a ritual in Sova", "Show my day in Sova", plus Shortcuts |
 | **Sova Plus** | Free has unlimited tasks, 5 rituals and 3 active goals. Plus unlocks unlimited rituals and goals, iCloud sync and extra icons. Monthly, yearly with a 7-day trial, or lifetime |
@@ -99,9 +100,9 @@ Give a goal a deadline, break it into steps and link tasks to it. Every step you
 
 | Widget | Sizes | What's on it |
 | :-- | :-- | :-- |
-| **Today** | Small, medium | The owl in its ring, Up Next with its time, progress and streak |
-| **My Day** | Large | The owl, a greeting, your week, the next tasks with working checks, and ritual stickers |
-| **Rituals** | Medium, large | Sticker tiles you tick from the Home Screen |
+| **Today** | Small, medium | What's left in one big line with the owl peeking over the edge; medium adds a list you can tick |
+| **My Day** | Large | A poster in the color of the hour with the owl, your week and what's left, then the next tasks and rituals with working checks |
+| **Rituals** | Medium, large | Two-part cards you tick from the Home Screen; each symbol stands up when it's done |
 | **Lock Screen** | Circular, rectangular, inline | Progress and what's next |
 
 Every widget reads well on tinted and clear Home Screens and on StandBy.

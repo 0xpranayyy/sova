@@ -124,6 +124,8 @@ Every tab opens on a `Poster`: one flat saturated color up to the top of the scr
 
 Onboarding uses the same idea: the sheet stays and glides to each onboarding step's height while the poster changes color, the owl stays put, and each pick rises beside it. A badge rises from behind its sheet, with a burst only the first time.
 
+The editors are the same poster (`EditorPage`): the name is typed as the headline, the color floods the poster when it's picked, and each choice rises beside the owl. Widgets are small posters too (`SovaWidgets/WidgetParts.swift`); they share `Thing` through `Shared/Theme/Things.swift`.
+
 The look: navy ink on flat blocks (sky, coral, green, pink, yellow, violet), white cards on a pale blue page. No shadows, gradients, rings or tracked capitals. Only objects lean; cards and text stay straight. A scene plays once when it appears, then only the owl moves.
 
 ### The owner's rules

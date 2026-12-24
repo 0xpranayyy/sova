@@ -228,14 +228,8 @@ struct OnboardingView: View {
     private var scene: some View {
         let isHello: Bool = step == .hello
         return VStack(alignment: .leading, spacing: 0) {
-            Text(headline)
-                .font(.hero(64, weight: .heavy))
-                .tracking(-3)
-                .lineSpacing(-10)
-                .lineLimit(2)
-                .minimumScaleFactor(0.5)
+            HeadlineLines(text: headline, size: 64)
                 .foregroundStyle(harmony.ink)
-                .accessibilityAddTraits(.isHeader)
                 .padding(.horizontal, 24)
                 .padding(.top, 12)
                 .dynamicTypeSize(...DynamicTypeSize.xxLarge)

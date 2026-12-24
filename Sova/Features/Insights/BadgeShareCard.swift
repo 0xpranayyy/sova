@@ -207,7 +207,7 @@ private struct ShareHeader: View {
 }
 
 /// The app icon, drawn: the yellow owl on indigo.
-private struct SovaTile: View {
+struct SovaTile: View {
     let size: CGFloat
 
     var body: some View {

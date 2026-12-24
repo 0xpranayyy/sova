@@ -1,10 +1,9 @@
 import SwiftUI
 import SwiftData
 
-/// Make or edit a ritual. The sticker up top is exactly how it will look on
-/// Today, and it changes as you type, pick a color or an icon.
+/// Make or edit a ritual. Its name is the poster's headline, and its icon and
+/// reminder stand behind the sheet as you pick them.
 struct RoutineEditor: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let routine: Routine?
 
     @Environment(\.modelContext) private var context
@@ -22,7 +21,7 @@ struct RoutineEditor: View {
     @State private var reminderTime: Date
     @State private var shareImage: Image?
     @State private var confirmDelete = false
-    @State private var wiggle = 0
+    @State private var hops = 0
     @FocusState private var nameFocused: Bool
 
     init(routine: Routine?) {
@@ -55,196 +54,107 @@ struct RoutineEditor: View {
     ]
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    preview
-
-                    VStack(alignment: .leading, spacing: 12) {
-                        TextField(String(localized: "Name your ritual"), text: $title)
-                            .font(.allo(size: 24, weight: .heavy, relativeTo: .title2))
-                            .tracking(-0.6)
-                            .foregroundStyle(Color.ink)
-                            .focused($nameFocused)
-                            .submitLabel(.done)
-                            .surface(cornerRadius: 26, padding: 18)
-
-                        if routine == nil {
-                            SuggestionChips(ideas: Self.ideas) { idea in
-                                withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) {
-                                    title = idea.title
-                                    symbol = idea.symbol
-                                    accent = idea.accent
-                                }
-                                wiggle += 1
-                                Haptics.pop()
-                            }
-                        }
+        EditorPage(caption: routine == nil ? String(localized: "New ritual") : String(localized: "Edit ritual"),
+                   tone: tone, things: things, happy: canSave, hops: hops,
+                   save: EditorSave(title: routine == nil ? String(localized: "Add ritual") : String(localized: "Save changes"),
+                                    missing: trimmedTitle.isEmpty ? String(localized: "Give it a name")
+                                             : weekdays.isEmpty ? String(localized: "Pick at least one day") : nil,
+                                    action: save),
+                   onClose: { dismiss() }) {
+            EditorTitle(placeholder: String(localized: "Name your ritual"), text: $title,
+                        detail: period.name + " · " + (weekdays.isEmpty ? String(localized: "No days yet") : Weekdays.summary(for: weekdays)),
+                        tone: tone, focused: $nameFocused)
+        } content: {
+            if routine == nil {
+                SuggestionChips(ideas: Self.ideas) { idea in
+                    withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) {
+                        title = idea.title
+                        symbol = idea.symbol
+                        accent = idea.accent
                     }
-
-                    EditorCard(title: String(localized: "When")) {
-                        PeriodTiles(selection: $period, tone: tone)
-                    }
-
-                    EditorCard(title: String(localized: "Repeat"),
-                               footer: weekdays.isEmpty ? String(localized: "Pick at least one day.")
-                                                        : Weekdays.summary(for: weekdays)) {
-                        ToneWeekdays(selection: $weekdays, tone: tone)
-                    }
-
-                    EditorCard(title: String(localized: "Each day"),
-                               footer: target == 1 ? String(localized: "Done with one tap.")
-                                                   : String(localized: "Tap \(target) times to finish it, like glasses of water or sets.")) {
-                        FlowChips(choices: [1, 2, 3, 4, 5, 6, 8, 10], selection: $target, tone: tone) { n in
-                            n == 1 ? String(localized: "Once") : "\(n)×"
-                        }
-                    }
-
-                    EditorCard(title: String(localized: "Reminder"),
-                               footer: reminderOn ? String(localized: "A nudge at \(reminderTime.formatted(date: .omitted, time: .shortened)) on the days it's due, with a Done button.")
-                                                  : String(localized: "No reminder.")) {
-                        VStack(alignment: .leading, spacing: 12) {
-                            Toggle(isOn: $reminderOn.animation(.spring(response: 0.4, dampingFraction: 0.8))) {
-                                Label(String(localized: "Remind me"), systemImage: "bell.badge.fill")
-                                    .font(.allo(size: 16, weight: .heavy, relativeTo: .body))
-                                    .foregroundStyle(Color.ink)
-                            }
-                            .tint(tone == .yellow || tone == .lime ? tone.onPage : tone.fill)
-                            if let usual = routine?.usualMinutes, usual != reminderMinutes {
-                                suggestedTime(usual)
-                            }
-                            if reminderOn {
-                                DatePicker(String(localized: "Time"), selection: $reminderTime, displayedComponents: .hourAndMinute)
-                                    .datePickerStyle(.wheel)
-                                    .labelsHidden()
-                                    .frame(maxWidth: .infinity)
-                                    .frame(height: 140)
-                                    .clipped()
-                                    .transition(.opacity)
-                            }
-                        }
-                    }
-
-                    EditorCard(title: String(localized: "Color")) {
-                        TonePicker(selection: $accent)
-                    }
-
-                    EditorCard(title: String(localized: "Icon")) {
-                        ToneSymbolGrid(selection: $symbol, tone: tone, symbols: SymbolPicker.routineSymbols)
-                    }
-
-                    if let routine {
-                        stats(for: routine)
-                        Button(role: .destructive) { confirmDelete = true } label: {
-                            Label(String(localized: "Delete ritual"), systemImage: "trash")
-                                .font(.allo(size: 16, weight: .heavy, relativeTo: .body))
-                                .foregroundStyle(Color.ember)
-                                .frame(maxWidth: .infinity, minHeight: 54)
-                                .background(Color.ember.opacity(0.1), in: .capsule)
-                        }
-                        .buttonStyle(.pressable)
-                    }
+                    hops += 1
+                    Haptics.pop()
                 }
-                .readableColumn()
-                .padding(.horizontal, 16)
-                .padding(.top, 4)
-                .padding(.bottom, 16)
+                .padding(.bottom, -6)
             }
-            .scrollIndicators(.hidden)
-            .scrollDismissesKeyboard(.interactively)
-            .background { CanvasBackground() }
-            .safeAreaInset(edge: .bottom) {
-                EditorSaveBar(title: routine == nil ? String(localized: "Add ritual") : String(localized: "Save changes"),
-                              tone: tone, enabled: canSave,
-                              hint: trimmedTitle.isEmpty ? String(localized: "Give it a name first") : nil,
-                              action: save)
+
+            if let routine { stats(for: routine) }
+
+            EditorCard(title: String(localized: "When")) {
+                ChoiceTiles(options: DayPeriod.allCases.map {
+                    .init(value: $0, title: $0.name, symbol: $0.symbol, tone: Self.sky($0))
+                }, selection: $period)
             }
-            .navigationTitle(routine == nil ? String(localized: "New Ritual") : String(localized: "Edit Ritual"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { EditorCloseButton { dismiss() } }
-            .confirmationDialog(String(localized: "Delete this ritual and its history?"), isPresented: $confirmDelete,
-                                titleVisibility: .visible) {
-                Button(String(localized: "Delete Ritual"), role: .destructive, action: delete)
+
+            EditorCard(title: String(localized: "Days"),
+                       value: weekdays.isEmpty ? String(localized: "Pick at least one") : Weekdays.summary(for: weekdays)) {
+                ToneWeekdays(selection: $weekdays, tone: tone)
             }
-            .onAppear {
-                if routine == nil { nameFocused = true }
+
+            EditorCard(title: String(localized: "How often"),
+                       value: target == 1 ? String(localized: "One tap") : String(localized: "\(target) taps a day"),
+                       footer: target == 1 ? nil : String(localized: "Good for glasses of water or sets.")) {
+                FlowChips(choices: [1, 2, 3, 4, 5, 6, 8, 10], selection: $target, tone: tone) { n in
+                    n == 1 ? String(localized: "Once") : "\(n)×"
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 10) {
+                EditorHeading(title: String(localized: "Reminder"))
+                ReminderCard(title: String(localized: "Remind me"), symbol: "bell.fill", tone: .yellow,
+                             isOn: $reminderOn, time: $reminderTime)
+                if let usual = routine?.usualMinutes, usual != reminderMinutes {
+                    suggestedTime(usual)
+                }
+                if reminderOn {
+                    EditorNote(String(localized: "Only on its days, with a Done button right on the notification."))
+                }
+            }
+
+            EditorLook(accent: $accent, symbol: $symbol, symbols: SymbolChoices.routineSymbols)
+
+            if routine != nil {
+                EditorDeleteButton(title: String(localized: "Delete ritual")) { confirmDelete = true }
             }
         }
-        .tint(Color.ink)
+        .confirmationDialog(String(localized: "Delete this ritual and its history?"), isPresented: $confirmDelete,
+                            titleVisibility: .visible) {
+            Button(String(localized: "Delete Ritual"), role: .destructive, action: delete)
+        }
+        .onAppear {
+            if routine == nil { nameFocused = true }
+        }
     }
 
-    // MARK: The live sticker
-
-    private var preview: some View {
-        let ink = tone == .indigo ? Color.white : tone.deep
-        return VStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .top) {
-                    Image(systemName: symbol)
-                        .font(.system(size: 28, weight: .semibold))
-                        .contentTransition(.symbolEffect(.replace))
-                    Spacer()
-                    Circle()
-                        .strokeBorder(ink.opacity(0.5), lineWidth: 2.5)
-                        .frame(width: 30, height: 30)
-                }
-                Spacer(minLength: 8)
-                Text(trimmedTitle.isEmpty ? String(localized: "Your ritual") : trimmedTitle)
-                    .font(.allo(size: 20, weight: .heavy, relativeTo: .headline))
-                    .tracking(-0.5)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.7)
-                    .opacity(trimmedTitle.isEmpty ? 0.45 : 1)
-                    .contentTransition(.opacity)
-            }
-            .foregroundStyle(ink)
-            .padding(16)
-            .frame(width: 156, height: 156, alignment: .topLeading)
-            .background(tone.fill, in: .rect(cornerRadius: 34, style: .continuous))
-            .phaseAnimator(reduceMotion ? [0] : [0, 1], trigger: wiggle) { view, phase in
-                view.rotationEffect(.degrees(phase == 1 ? 4 : 0)).scaleEffect(phase == 1 ? 1.05 : 1)
-            } animation: { _ in .open(0.28) }
-
-            HStack(spacing: 6) {
-                Image(systemName: period.symbol)
-                Text(period.name + " · " + Weekdays.summary(for: weekdays))
-                    .lineLimit(1)
-            }
-            .font(.allo(size: 13, weight: .heavy, relativeTo: .footnote))
-            .foregroundStyle(Color.inkSecondary)
-            .contentTransition(.opacity)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 22)
-        .background {
-            RoundedRectangle(cornerRadius: 32, style: .continuous)
-                .fill(tone.fill.opacity(0.16))
-                .overlay(alignment: .topLeading) {
-                    SparkleDot(color: tone.fill, size: 16).padding(22)
-                }
-                .overlay(alignment: .bottomTrailing) {
-                    SparkleDot(color: StickerTone.pink.fill, size: 13).padding(.trailing, 30).padding(.bottom, 44)
-                }
-        }
-        .animation(.spring(response: 0.4, dampingFraction: 0.8), value: accent)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(String(localized: "Preview: \(trimmedTitle.isEmpty ? String(localized: "Your ritual") : trimmedTitle)"))
+    private var things: [StepThing] {
+        [.card("ritual-" + symbol, symbol: symbol, tone: tone)] + (reminderOn ? [.clock("time", reminderTime)] : [])
     }
+
+    private static func sky(_ period: DayPeriod) -> StickerTone {
+        switch period {
+        case .morning: .orange
+        case .afternoon: .yellow
+        case .evening: .lilac
+        case .anytime: .mint
+        }
+    }
+
+    // MARK: How it's going
 
     private func stats(for routine: Routine) -> some View {
         VStack(spacing: 10) {
             HStack(spacing: 10) {
-                stat(value: "\(routine.streak)", label: String(localized: "day streak"), tone: .pink, symbol: "flame.fill")
+                stat(value: "\(routine.streak)", label: String(localized: "Day streak"), tone: tone == .pink ? .cyan : .pink)
                 stat(value: routine.consistency(days: 30).formatted(.percent.precision(.fractionLength(0))),
-                     label: String(localized: "last 30 days"), tone: .mint, symbol: "chart.bar.fill")
+                     label: String(localized: "Last 30 days"), tone: tone == .mint ? .cyan : .mint)
             }
             if let shareImage, routine.streak > 0 {
                 ShareLink(item: shareImage,
                           preview: SharePreview(String(localized: "My \(routine.title) streak"), image: shareImage)) {
-                    Label(String(localized: "Share my streak"), systemImage: "square.and.arrow.up")
-                        .font(.allo(size: 16, weight: .heavy, relativeTo: .body))
+                    Text("Share my streak")
+                        .font(.allo(size: 17, weight: .heavy, relativeTo: .headline))
                         .foregroundStyle(Color.ink)
-                        .frame(maxWidth: .infinity, minHeight: 50)
+                        .frame(maxWidth: .infinity, minHeight: 54)
                         .background(Color.surface, in: .capsule)
                 }
                 .buttonStyle(.pressable)
@@ -259,17 +169,18 @@ struct RoutineEditor: View {
         }
     }
 
-    private func stat(value: String, label: String, tone: StickerTone, symbol: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Image(systemName: symbol).font(.system(size: 15, weight: .bold))
-            Text(value)
-                .font(.hero(34, weight: .heavy))
-                .tracking(-1.2)
+    private func stat(value: String, label: String, tone: StickerTone) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
             Text(label)
-                .font(.allo(size: 13, weight: .heavy, relativeTo: .footnote))
-                .opacity(0.75)
+                .font(.allo(size: 15, weight: .semibold, relativeTo: .subheadline))
+            Text(value)
+                .font(.hero(40, weight: .heavy))
+                .tracking(-1.8)
         }
-        .block(tone, cornerRadius: 26, padding: 16)
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .block(tone, cornerRadius: Radius.card, padding: 16)
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: Saving
@@ -299,8 +210,8 @@ struct RoutineEditor: View {
             }
             .foregroundStyle(StickerTone.indigo.deep)
             .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .background(StickerTone.indigo.fill, in: .rect(cornerRadius: 18, style: .continuous))
+            .padding(.vertical, 12)
+            .background(StickerTone.indigo.fill, in: .rect(cornerRadius: 20, style: .continuous))
         }
         .buttonStyle(.pressable)
         .transition(.scale.combined(with: .opacity))
@@ -352,7 +263,8 @@ struct RoutineEditor: View {
     }
 }
 
-/// A ritual's streak as a square sticker card, to share.
+/// A ritual's streak as a poster to share: the count, and its card and the
+/// owl standing behind the sheet.
 struct StreakCard: View {
     let title: String
     let symbol: String
@@ -360,39 +272,41 @@ struct StreakCard: View {
     let streak: Int
 
     var body: some View {
-        let ink = tone == .indigo ? Color.white : tone.deep
-        VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Image(systemName: symbol)
-                    .font(.system(size: 30, weight: .bold))
-                    .foregroundStyle(ink)
-                    .frame(width: 64, height: 64)
-                    .background(ink.opacity(0.14), in: .rect(cornerRadius: 20, style: .continuous))
+        let harmony = Harmony.tone(tone)
+        ZStack(alignment: .bottom) {
+            harmony.bg
+            HStack(alignment: .bottom, spacing: 0) {
+                Thing(symbol: symbol, tone: tone.beside(owlOn: tone), width: 118)
+                    .rotationEffect(.degrees(-8))
                 Spacer()
-                OwlMark(size: 70, happy: true, blinks: false, reactsToTap: false)
+                PosterOwl(size: 190, tone: tone, happy: true).offset(y: 34)
             }
-            Spacer()
-            Text("\(streak)")
-                .font(.hero(120, weight: .heavy))
-                .tracking(-6)
-            Text(streak == 1 ? String(localized: "day of") : String(localized: "days of"))
-                .font(.allo(size: 26, weight: .heavy))
-                .opacity(0.7)
-            Text(title)
-                .font(.allo(size: 34, weight: .heavy))
-                .tracking(-1)
-                .lineLimit(2)
-            Spacer()
-            HStack(spacing: 8) {
-                Image(systemName: "flame.fill")
-                Text(String(localized: "Kept with Sova"))
+            .padding(.horizontal, 34)
+            .offset(y: -56)
+            VStack(alignment: .leading, spacing: -6) {
+                Text(streak == 1 ? String(localized: "1 day of") : String(localized: "\(streak) days of"))
+                Text(title + ".").lineLimit(2)
             }
-            .font(.allo(size: 18, weight: .heavy))
-            .opacity(0.75)
+            .font(.hero(56, weight: .heavy))
+            .tracking(-2.6)
+            .minimumScaleFactor(0.5)
+            .foregroundStyle(harmony.ink)
+            .padding(30)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            HStack(spacing: 10) {
+                SovaTile(size: 34)
+                Text("Kept with Sova")
+                    .font(.allo(size: 19, weight: .heavy))
+                    .tracking(-0.4)
+                    .foregroundStyle(Color.navy)
+                Spacer()
+            }
+            .padding(.horizontal, 26)
+            .frame(height: 82)
+            .background(Color(hex: 0xE6F3FE), in: UnevenRoundedRectangle(topLeadingRadius: 34, topTrailingRadius: 34, style: .continuous))
         }
-        .foregroundStyle(ink)
-        .padding(36)
         .frame(width: 400, height: 500)
-        .background(tone.fill)
+        .clipped()
+        .dynamicTypeSize(.large)
     }
 }

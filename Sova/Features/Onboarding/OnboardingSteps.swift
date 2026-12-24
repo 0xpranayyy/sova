@@ -360,9 +360,9 @@ struct RhythmStep: View {
     var body: some View {
         StepPage {
             VStack(spacing: 10) {
-                reminder(title: String(localized: "Morning plan"), symbol: "sun.max.fill",
+                ReminderCard(title: String(localized: "Morning plan"), symbol: "sun.max.fill",
                          tone: .yellow, isOn: $morningOn, time: $morning)
-                reminder(title: String(localized: "Evening check-in"), symbol: "moon.fill",
+                ReminderCard(title: String(localized: "Evening check-in"), symbol: "moon.fill",
                          tone: .lilac, isOn: $eveningOn, time: $evening)
             }
             .reveal(0)
@@ -382,39 +382,6 @@ struct RhythmStep: View {
             withAnimation(.spring(response: 0.6, dampingFraction: 0.7)) { dropped = true }
         }
         .sovaFeedback(.impact(weight: .light), trigger: dropped)
-    }
-
-    private func reminder(title: String, symbol: String, tone: StickerTone,
-                          isOn: Binding<Bool>, time: Binding<Date>) -> some View {
-        VStack(spacing: 0) {
-            Toggle(isOn: isOn.animation(.spring(response: 0.4, dampingFraction: 0.85))) {
-                HStack(spacing: 12) {
-                    Image(systemName: symbol)
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundStyle(isOn.wrappedValue ? tone.deep : Color.inkTertiary)
-                        .frame(width: 42, height: 42)
-                        .background(isOn.wrappedValue ? tone.fill : Color.well, in: .rect(cornerRadius: 14, style: .continuous))
-                    Text(title)
-                        .font(.allo(size: 18, weight: .heavy, relativeTo: .headline))
-                        .tracking(-0.4)
-                        .foregroundStyle(Color.ink)
-                }
-            }
-            .tint(StickerTone.mint.fill)
-            if isOn.wrappedValue {
-                DatePicker(selection: time, displayedComponents: .hourAndMinute) {
-                    Text("Time")
-                        .font(.allo(size: 16, weight: .semibold, relativeTo: .subheadline))
-                        .foregroundStyle(Color.inkSecondary)
-                }
-                .padding(.leading, 54)
-                .padding(.top, 8)
-                .transition(.opacity)
-            }
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 13)
-        .background(Color.surface, in: .rect(cornerRadius: Radius.card, style: .continuous))
     }
 }
 
