@@ -1,51 +1,63 @@
 import SwiftUI
 
-/// Everything for today is done: the owl smiles and the Watch says so.
+/// Everything for today is done: the owl comes up from behind the sheet to
+/// say so.
 struct DayDoneView: View {
     let day: WatchDay
     let onClose: () -> Void
-    @State private var hop = false
+    @State private var up = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 8) {
-                LiveWatchOwl(happy: true)
-                    .frame(width: 84, height: 84)
-                    .scaleEffect(hop ? 1.06 : 0.9)
-                    .offset(y: hop ? -4 : 4)
-                Text("Day done!")
-                    .font(.sova(26, .heavy, relativeTo: .title2))
-                    .foregroundStyle(WatchPalette.yellow)
+        VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 1) {
+                PosterLines(text: String(localized: "All done."), size: 34)
+                    .foregroundStyle(.white)
                 Text(summary)
-                    .font(.sova(13, .bold, relativeTo: .footnote))
-                    .foregroundStyle(.white.opacity(0.75))
-                    .multilineTextAlignment(.center)
-                Button(action: onClose) {
-                    Text("Nice!")
-                        .font(.sova(16, .heavy, relativeTo: .headline))
-                        .foregroundStyle(WatchTone.yellow.deep)
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(WatchPalette.yellow)
-                .padding(.top, 4)
+                    .font(.sova(14, .semibold, relativeTo: .footnote))
+                    .foregroundStyle(.white.opacity(0.85))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.65)
             }
-            .padding(.horizontal, 6)
+            .padding(.horizontal, 14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+
+            Color.clear
+                .overlay(alignment: .top) {
+                    LiveWatchOwl(happy: true)
+                        .frame(width: 124, height: 124)
+                        .offset(y: up || reduceMotion ? 6 : 120)
+                }
+                .clipped()
+
+            Button(action: onClose) {
+                Text("Nice!")
+                    .font(.sova(17, .heavy, relativeTo: .headline))
+                    .foregroundStyle(WatchPalette.navy)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(.white, in: .capsule)
+            }
+            .buttonStyle(.press)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .background(WatchPalette.navy, in: UnevenRoundedRectangle(topLeadingRadius: 26, topTrailingRadius: 26, style: .continuous))
         }
-        .background(WatchPalette.indigo.gradient)
+        .background(WatchPalette.violet)
+        .background { WatchPalette.violet.ignoresSafeArea(edges: .top) }
+        .background { WatchPalette.navy.ignoresSafeArea() }
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .onAppear {
-            withAnimation(.spring(response: 0.45, dampingFraction: 0.5).repeatCount(3, autoreverses: true)) { hop = true }
+            withAnimation(.spring(response: 0.55, dampingFraction: 0.62).delay(0.2)) { up = true }
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(String(localized: "Day done"))
     }
 
     private var summary: String {
         var parts: [String] = []
         let tasks = day.tasks.filter(\.done).count
         let rituals = day.rituals.filter(\.done).count
-        if tasks > 0 { parts.append(String(localized: "\(tasks) tasks")) }
-        if rituals > 0 { parts.append(String(localized: "\(rituals) rituals")) }
+        if tasks > 0 { parts.append(tasks == 1 ? String(localized: "1 task") : String(localized: "\(tasks) tasks")) }
+        if rituals > 0 { parts.append(rituals == 1 ? String(localized: "1 ritual") : String(localized: "\(rituals) rituals")) }
         if day.streak > 1 { parts.append(String(localized: "\(day.streak)-day streak")) }
         return parts.joined(separator: " · ")
     }

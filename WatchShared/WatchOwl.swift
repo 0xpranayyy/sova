@@ -14,6 +14,9 @@ struct WatchOwl: View {
     var wingRight: Double = 0
     /// Breathing: how much taller the body is, from the feet (0.012 = 1.2%).
     var breath: Double = 0
+    /// One color with the eyes cut out, for faces that tint complications:
+    /// there every color turns into the same one.
+    var stencil = false
 
     var body: some View {
         Canvas { context, size in
@@ -26,7 +29,9 @@ struct WatchOwl: View {
             context.scaleBy(x: 1, y: 1 + breath)
             context.translateBy(x: -50, y: -116)
 
-            let orange = WatchPalette.orange
+            let orange = stencil ? body_ : WatchPalette.orange
+            var cut = context
+            if stencil { cut.blendMode = .destinationOut }
             context.fill(Path(ellipseIn: CGRect(x: 29, y: 114, width: 18, height: 10)), with: .color(orange))
             context.fill(Path(ellipseIn: CGRect(x: 53, y: 114, width: 18, height: 10)), with: .color(orange))
 
@@ -56,10 +61,12 @@ struct WatchOwl: View {
             figure.addCurve(to: CGPoint(x: 10, y: 0), control1: CGPoint(x: -4, y: 116), control2: CGPoint(x: -10, y: 45.36))
             figure.closeSubpath()
             context.fill(figure, with: .color(body_))
-            context.fill(Path(ellipseIn: CGRect(x: 25, y: 68, width: 50, height: 44)), with: .color(WatchPalette.belly))
+            if !stencil {
+                context.fill(Path(ellipseIn: CGRect(x: 25, y: 68, width: 50, height: 44)), with: .color(WatchPalette.belly))
+            }
 
             for cx in [30.0, 70.0] {
-                context.fill(Path(ellipseIn: CGRect(x: cx - 17, y: 30, width: 34, height: 34)), with: .color(eye))
+                cut.fill(Path(ellipseIn: CGRect(x: cx - 17, y: 30, width: 34, height: 34)), with: .color(eye))
                 if happy {
                     var smile = Path()
                     smile.move(to: CGPoint(x: cx - 9, y: 51))
@@ -68,7 +75,7 @@ struct WatchOwl: View {
                 } else {
                     context.fill(Path(ellipseIn: CGRect(x: cx + 1.5 - 8.5, y: 50 - 8.5, width: 17, height: 17)),
                                  with: .color(body_))
-                    context.fill(Path(ellipseIn: CGRect(x: cx + 4.5 - 2.8, y: 46.5 - 2.8, width: 5.6, height: 5.6)),
+                    cut.fill(Path(ellipseIn: CGRect(x: cx + 4.5 - 2.8, y: 46.5 - 2.8, width: 5.6, height: 5.6)),
                                  with: .color(eye))
                     if lid > 0.001 {
                         // The lid is skin, clipped 2 units wider than the eye,
@@ -92,7 +99,7 @@ struct WatchOwl: View {
                     }
                 }
             }
-            for cx in [14.0, 86.0] {
+            for cx in [14.0, 86.0] where !stencil {
                 context.fill(Path(ellipseIn: CGRect(x: cx - 6, y: 57, width: 12, height: 12)),
                              with: .color(WatchPalette.pink.opacity(0.85)))
             }
@@ -101,34 +108,10 @@ struct WatchOwl: View {
             beak.addLine(to: CGPoint(x: 56, y: 62))
             beak.addLine(to: CGPoint(x: 50, y: 72))
             beak.closeSubpath()
-            context.fill(beak, with: .color(orange))
+            cut.fill(beak, with: .color(orange))
         }
         .aspectRatio(1, contentMode: .fit)
         .accessibilityHidden(true)
-    }
-}
-
-/// The day's ring: yellow fills it as things get done, with the owl inside.
-struct OwlRing: View {
-    var progress: Double
-    var happy = false
-    var lineWidth: CGFloat = 6
-    /// In the app the owl breathes and blinks; complications stay still.
-    var live = false
-
-    var body: some View {
-        ZStack {
-            Circle().stroke(Color.white.opacity(0.16), lineWidth: lineWidth)
-            Circle()
-                .trim(from: 0, to: max(0.001, min(1, progress)))
-                .stroke(WatchPalette.yellow, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-            Group {
-                if live { LiveWatchOwl(happy: happy) } else { WatchOwl(happy: happy) }
-            }
-            .padding(lineWidth + 4)
-        }
-        .animation(.spring(response: 0.5, dampingFraction: 0.8), value: progress)
     }
 }
 

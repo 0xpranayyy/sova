@@ -8,13 +8,24 @@ import UIKit
 enum PlusReason: String, Hashable {
     case general, rituals, goals, sync, icons
 
+    /// The paywall's headline, one line each.
+    var headline: String {
+        switch self {
+        case .general: String(localized: "More room\nto grow.")
+        case .rituals: String(localized: "All your\nrituals.")
+        case .goals: String(localized: "Dream\nbigger.")
+        case .sync: String(localized: "Your day,\neverywhere.")
+        case .icons: String(localized: "Make Sova\nyours.")
+        }
+    }
+
     var line: String {
         switch self {
-        case .general: String(localized: "Unlock everything Sova can do.")
-        case .rituals: String(localized: "You've got \(PlusGate.freeRituals) rituals going! Add as many as you like with Plus.")
-        case .goals: String(localized: "Dreaming bigger? Unlock unlimited goals with Plus.")
-        case .sync: String(localized: "Keep your day in sync on all your devices with iCloud.")
-        case .icons: String(localized: "Make Sova yours with extra app icons.")
+        case .general: String(localized: "Unlimited rituals and goals, iCloud sync and every app icon.")
+        case .rituals: String(localized: "The free plan holds \(PlusGate.freeRituals). Plus holds as many as you like.")
+        case .goals: String(localized: "The free plan holds \(PlusGate.freeGoals) active goals. Plus holds as many as you like.")
+        case .sync: String(localized: "Plus keeps your devices in sync with iCloud.")
+        case .icons: String(localized: "Plus unlocks six more app icons.")
         }
     }
 }

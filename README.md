@@ -93,6 +93,7 @@ Give a goal a deadline, break it into steps and link tasks to it. Every step you
 | **Settings** | One card per setting, app icons and appearance as pictures, and the owl at both ends of the page |
 | **Widgets** | Today, **My Day** (large, with tasks and rituals you tick right there), Rituals and Lock Screen |
 | **Siri** | "Add a task in Sova", "Tick off a ritual in Sova", "Show my day in Sova", plus Shortcuts |
+| **Apple Watch** | What's left in big letters with the owl, Up Next you can tick, two-part ritual cards, counted rituals that fill up as you turn the Digital Crown, dictated tasks, and complications |
 | **Sova Plus** | Free has unlimited tasks, 5 rituals and 3 active goals. Plus unlocks unlimited rituals and goals, iCloud sync and extra icons. Monthly, yearly with a 7-day trial, or lifetime |
 | **Private** | No account, no tracking, no ads. Data stays on the iPhone, or in your own iCloud if you turn on sync |
 

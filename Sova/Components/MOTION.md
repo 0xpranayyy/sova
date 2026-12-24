@@ -126,6 +126,8 @@ Onboarding uses the same idea: the sheet stays and glides to each onboarding ste
 
 The editors are the same poster (`EditorPage`): the name is typed as the headline, the color floods the poster when it's picked, and each choice rises beside the owl. Widgets are small posters too (`SovaWidgets/WidgetParts.swift`); they share `Thing` through `Shared/Theme/Things.swift`.
 
+The paywall is a pink poster (`PlusView`) and the Watch follows the same look on black: posters are rounded blocks below the clock, so the white time always reads (`WatchShared/WatchPieces.swift`). Complications on tinted faces use the owl's `stencil` drawing, with the eyes cut out.
+
 The look: navy ink on flat blocks (sky, coral, green, pink, yellow, violet), white cards on a pale blue page. No shadows, gradients, rings or tracked capitals. Only objects lean; cards and text stay straight. A scene plays once when it appears, then only the owl moves.
 
 ### The owner's rules

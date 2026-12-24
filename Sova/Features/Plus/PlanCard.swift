@@ -1,106 +1,91 @@
 import SwiftUI
 
-/// One plan on the paywall: a radio, the name and a short line, the price.
-/// The picked plan turns sunny yellow with a deep ring; the others are
-/// white cards.
+/// One plan on the paywall: its name, the price in big letters and a short
+/// line. The picked plan is yellow, the others white.
 struct PlanCard: View {
     let title: String
     let detail: String
     let price: String
     let per: String
-    var badge: String? = nil
-    var trial: String? = nil
+    /// Short extras after the name, like "7 days free".
+    var notes: [String] = []
+    /// Alone in its row, with room for a bigger price.
+    var wide = false
     let selected: Bool
     let action: () -> Void
 
-    private let tone = StickerTone.yellow
-    private var ink: Color { selected ? tone.deep : Color.ink }
+    private var ink: Color { selected ? .navy : .ink }
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 14) {
-                radio
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: 7) {
-                        Text(title)
-                            .font(.allo(size: 18, weight: .heavy, relativeTo: .headline))
-                            .tracking(-0.4)
-                        if let trial {
-                            Text(trial)
-                                .font(.allo(size: 11, weight: .heavy, relativeTo: .caption2))
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 3)
-                                .background(StickerTone.mint.fill, in: .capsule)
-                                .foregroundStyle(StickerTone.mint.deep)
-                                .lineLimit(1)
-                        }
-                    }
-                    Text(detail)
-                        .font(.allo(size: 13, weight: .bold, relativeTo: .caption))
-                        .opacity(0.7)
-                }
-                Spacer(minLength: 8)
-                VStack(alignment: .trailing, spacing: 0) {
-                    Text(price)
-                        .font(.allo(size: 19, weight: .heavy, relativeTo: .headline).monospacedDigit())
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 6) {
+                    Text(title)
+                        .font(.allo(size: 17, weight: .heavy, relativeTo: .headline))
                         .tracking(-0.4)
-                    Text(per)
-                        .font(.allo(size: 12, weight: .bold, relativeTo: .caption2))
-                        .opacity(0.6)
+                        .padding(.trailing, 4)
+                    ForEach(notes, id: \.self, content: note)
+                    Spacer(minLength: 0)
+                    check
                 }
+                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    Text(price)
+                        .font(.hero(wide ? 40 : 28, weight: .heavy).monospacedDigit())
+                        .tracking(wide ? -1.8 : -1.2)
+                    Text(per)
+                        .font(.allo(size: 15, weight: .semibold, relativeTo: .subheadline))
+                        .opacity(0.75)
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                Text(detail)
+                    .font(.allo(size: 15, weight: .semibold, relativeTo: .subheadline))
+                    .opacity(0.75)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
             }
             .foregroundStyle(ink)
+            .multilineTextAlignment(.leading)
             .padding(.horizontal, 16)
             .padding(.vertical, 14)
-            .frame(maxWidth: .infinity, minHeight: 74, alignment: .leading)
-            .background { background }
-            .overlay(alignment: .topTrailing) {
-                if let badge {
-                    Text(badge)
-                        .font(.allo(size: 11, weight: .heavy, relativeTo: .caption2))
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 4)
-                        .background(StickerTone.pink.fill, in: .capsule)
-                        .foregroundStyle(StickerTone.pink.deep)
-                        .offset(x: -14, y: -10)
-                }
-            }
-            .contentShape(.rect(cornerRadius: 22, style: .continuous))
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(selected ? StickerTone.yellow.fill : Color.surface,
+                        in: .rect(cornerRadius: Radius.card, style: .continuous))
+            .contentShape(.rect(cornerRadius: Radius.card, style: .continuous))
         }
         .buttonStyle(.pressable)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
     }
 
-    private var radio: some View {
-        ZStack {
-            Circle()
-                .strokeBorder(selected ? tone.deep : Color.ink.opacity(0.22), lineWidth: 2.5)
-            if selected {
-                Circle().fill(tone.deep)
-                Image(systemName: "checkmark")
-                    .font(.system(size: 11, weight: .black))
-                    .foregroundStyle(tone.fill)
-                    .transition(.scale.combined(with: .opacity))
-            }
-        }
-        .frame(width: 26, height: 26)
+    private func note(_ text: String) -> some View {
+        Text(text)
+            .font(.allo(size: 13, weight: .heavy, relativeTo: .footnote))
+            .foregroundStyle(selected ? Color.white : Color.navy)
+            .lineLimit(1)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(selected ? Color.navy : StickerTone.mint.fill, in: .capsule)
     }
 
-    @ViewBuilder
-    private var background: some View {
-        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
-        if selected {
-            shape.fill(tone.fill)
-        } else {
-            shape.fill(Color.surface)
+    private var check: some View {
+        ZStack {
+            if selected {
+                Circle().fill(Color.navy)
+                Image(systemName: "checkmark")
+                    .font(.system(size: 11, weight: .black))
+                    .foregroundStyle(StickerTone.yellow.fill)
+            } else {
+                Circle().strokeBorder(Color.ink.opacity(0.25), lineWidth: 2.5)
+            }
         }
+        .frame(width: 24, height: 24)
     }
 
     /// A grey stand-in while the App Store answers.
-    static var placeholder: some View {
-        PlanCard(title: "Yearly plan", detail: "Loading the price", price: "$00.00", per: "/year",
-                 selected: false) {}
+    static func placeholder(wide: Bool) -> some View {
+        PlanCard(title: "Yearly", detail: "Loading the price", price: "$00.00", per: "a year",
+                 wide: wide, selected: false) {}
             .redacted(reason: .placeholder)
             .disabled(true)
     }

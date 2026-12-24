@@ -1,8 +1,9 @@
 import SwiftUI
 import StoreKit
 
-/// The Sova Plus paywall. What you'd want to know first comes first: what
-/// Plus is in one line, the three plans with real prices, and one button.
+/// The Sova Plus paywall, as a pink poster with a sheet over it. What you'd
+/// want to know first comes first: what Plus gives, the three plans with
+/// real prices, and one button.
 /// The details and the small print follow for anyone who scrolls.
 struct PlusView: View {
     var reason: PlusReason = .general
@@ -16,6 +17,9 @@ struct PlusView: View {
     @State private var cheers = 0
     @State private var celebrating = false
     @State private var nothingToRestore = false
+    @State private var arrived = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var trial: Product.SubscriptionOffer? { trialEligible ? store.trialOffer : nil }
 
@@ -28,111 +32,132 @@ struct PlusView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    header
-                    perks
+        ScrollView {
+            VStack(spacing: 0) {
+                poster
+                VStack(alignment: .leading, spacing: 30) {
                     plans
-                    PlusDetails(trial: trial, store: store)
-                        .padding(.top, 18)
+                    PlusDetails(trial: trial, store: store) { Task { await restore() } }
                 }
                 .readableColumn(560)
-                .padding(.horizontal, 18)
-                .padding(.bottom, 20)
-            }
-            .scrollIndicators(.hidden)
-            .background { CanvasBackground() }
-            .safeAreaInset(edge: .bottom) { buyBar }
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(role: .close) { dismiss() }
-                }
-                ToolbarItem(placement: .primaryAction) {
-                    Button(String(localized: "Restore")) { Task { await restore() } }
-                        .font(.allo(.subheadline, .heavy))
-                        .disabled(store.isPurchasing)
-                }
-            }
-            .alert(String(localized: "Nothing to restore"), isPresented: $nothingToRestore) {
-                Button(String(localized: "OK"), role: .cancel) {}
-            } message: {
-                Text("We couldn't find a Sova Plus purchase on this Apple Account.")
+                .padding(.horizontal, 16)
+                .padding(.top, 2)
+                .padding(.bottom, 28)
             }
         }
+        .scrollIndicators(.hidden)
+        .posterPage(Harmony.pink.bg)
+        .safeAreaInset(edge: .top, spacing: 0) { bar }
+        .safeAreaInset(edge: .bottom, spacing: 0) { buyBar }
         .tint(Color.ink)
+        .alert(String(localized: "Nothing to restore"), isPresented: $nothingToRestore) {
+            Button(String(localized: "OK"), role: .cancel) {}
+        } message: {
+            Text("We couldn't find a Sova Plus purchase on this Apple Account.")
+        }
         // Restoring an earlier purchase, or one approved later: close.
         .onChange(of: store.isPlus) { _, plus in if plus && !celebrating { dismiss() } }
         .task {
             if store.productsState != .loaded { await store.loadProducts() }
             trialEligible = await store.isEligibleForTrial()
         }
+        .task {
+            // What you get walks up beside the owl.
+            try? await Task.sleep(for: .milliseconds(250))
+            arrived = true
+        }
     }
 
-    // MARK: Header
+    // MARK: The poster
 
-    private var header: some View {
-        HStack(alignment: .center, spacing: 14) {
-            ZStack(alignment: .top) {
-                OwlMark(size: 58, happy: true, bodyColor: Color.owlBody, eyeColor: Color.owlEye,
-                        pupilColor: Color.owlBody, bellyColor: Color.owlBelly, celebrate: cheers)
-                    .padding(.top, 16)
-                PlusCrown()
-                    .frame(width: 30, height: 21)
-                    .offset(x: 5, y: 2)
-            }
-            .frame(width: 84, height: 84)
-            .background(StickerTone.indigo.fill, in: .rect(cornerRadius: 26, style: .continuous))
-            .overlay { SparkleBurst(trigger: cheers, radius: CGSize(width: 130, height: 100)) }
-            .accessibilityHidden(true)
-
-            VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: 7) {
-                    Text("Sova")
-                        .font(.hero(34, weight: .heavy))
-                        .tracking(-1.2)
-                        .foregroundStyle(Color.ink)
-                    TiltPill(text: "Plus", tone: .yellow, tilt: -6, size: 17)
-                }
-                .accessibilityElement(children: .combine)
+    /// Stays put while the page scrolls, so closing is always one tap.
+    private var bar: some View {
+        HStack {
+            Text("Sova Plus")
+                .font(.allo(size: 16, weight: .semibold, relativeTo: .subheadline))
                 .accessibilityAddTraits(.isHeader)
-                Text(reason.line)
-                    .font(.allo(size: 15, weight: .bold, relativeTo: .subheadline))
-                    .foregroundStyle(Color.inkSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            Spacer()
+            CircleAction(symbol: "xmark", label: String(localized: "Close"), inverted: false) { dismiss() }
         }
-        .padding(.top, 4)
-    }
-
-    // MARK: Perks
-
-    private var perks: some View {
-        HStack(spacing: 8) {
-            perk("infinity", String(localized: "Unlimited"), .mint)
-            perk("icloud.fill", String(localized: "iCloud sync"), .cyan)
-            perk("app.badge.fill", String(localized: "App icons"), .pink)
-        }
-    }
-
-    private func perk(_ symbol: String, _ title: String, _ tone: StickerTone) -> some View {
-        VStack(spacing: 6) {
-            Image(systemName: symbol)
-                .font(.system(size: 14, weight: .bold))
-                .foregroundStyle(tone.deep)
-                .frame(width: 30, height: 30)
-                .background(tone.fill, in: .circle)
-            Text(title)
-                .font(.allo(size: 13, weight: .heavy, relativeTo: .caption))
-                .foregroundStyle(Color.ink)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-        }
+        .foregroundStyle(Color.navy)
+        .padding(.horizontal, 20)
+        .padding(.top, 16)
+        .padding(.bottom, 4)
+        .frame(maxWidth: ReadableLayout.readable + 32)
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 10)
-        .background(Color.surface, in: .rect(cornerRadius: 18, style: .continuous))
-        .accessibilityElement(children: .combine)
+        .background(Harmony.pink.bg.ignoresSafeArea(edges: .top))
+    }
+
+    private var poster: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HeadlineLines(text: celebrating && cheers > 0 ? String(localized: "Welcome\nto Plus.") : reason.headline, size: 50)
+                .foregroundStyle(Color.navy)
+                .contentTransition(.opacity)
+            Text(reason.line)
+                .font(.allo(size: 16, weight: .semibold, relativeTo: .subheadline))
+                .foregroundStyle(Harmony.pink.mute)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 20)
+        .padding(.bottom, 108 + Radius.sheet)
+        .frame(maxWidth: ReadableLayout.readable + 32, alignment: .leading)
+        .overlay(alignment: .bottom) { crowd }
+        .frame(maxWidth: .infinity)
+        .background(Harmony.pink.bg)
+        .overlay(alignment: .bottom) { SheetEdge() }
+        .clipped()
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .animation(.smooth(duration: 0.3), value: cheers)
+    }
+
+    /// What Plus gives, standing behind the sheet with the crowned owl. The
+    /// thing you came for stands first.
+    private var crowd: some View {
+        HStack(alignment: .bottom, spacing: -6) {
+            ForEach(Array(gifts.enumerated()), id: \.element) { index, gift in
+                giftView(gift)
+                    .rotationEffect(.degrees(index.isMultiple(of: 2) ? -7 : 6))
+                    .offset(y: arrived || reduceMotion ? 0 : 110)
+                    .animation(reduceMotion ? nil : .spring(response: 0.5, dampingFraction: 0.7).delay(Double(index) * 0.08), value: arrived)
+            }
+            Spacer(minLength: 0)
+            Image("badge-hundred-art")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 124)
+                .overlay { SparkleBurst(trigger: cheers, radius: CGSize(width: 130, height: 100)) }
+                .offset(y: cheers > 0 && !reduceMotion ? -4 : 12)
+                .animation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.5), value: cheers)
+        }
+        .padding(.leading, 26)
+        .padding(.trailing, 10)
+        .offset(y: 26 - Radius.sheet)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private enum Gift: Hashable { case unlimited, sync, icon }
+
+    private var gifts: [Gift] {
+        switch reason {
+        case .general, .rituals, .goals: [.unlimited, .sync, .icon]
+        case .sync: [.sync, .unlimited, .icon]
+        case .icons: [.icon, .unlimited, .sync]
+        }
+    }
+
+    @ViewBuilder
+    private func giftView(_ gift: Gift) -> some View {
+        switch gift {
+        case .unlimited: Thing(symbol: "infinity", tone: .mint, width: 66)
+        case .sync: Thing(symbol: "icloud.fill", tone: .cyan, width: 66)
+        case .icon:
+            // Square, so it stands on the same line as the taller cards.
+            Image("IconPreview-Shades")
+                .resizable()
+                .frame(width: 80, height: 80)
+                .clipShape(.rect(cornerRadius: 19, style: .continuous))
+        }
     }
 
     // MARK: Plans
@@ -141,53 +166,63 @@ struct PlusView: View {
     private var plans: some View {
         switch store.productsState {
         case .loading:
-            VStack(spacing: 10) {
-                ForEach(0..<3, id: \.self) { _ in PlanCard.placeholder }
+            VStack(spacing: 8) {
+                PlanCard.placeholder(wide: true)
+                pair { PlanCard.placeholder(wide: false); PlanCard.placeholder(wide: false) }
             }
             .accessibilityLabel(String(localized: "Loading plans"))
         case .failed:
-            VStack(spacing: 12) {
-                Image(systemName: "wifi.exclamationmark")
-                    .font(.system(size: 24, weight: .bold))
-                    .foregroundStyle(Color.inkSecondary)
-                Text("Couldn't reach the App Store")
-                    .font(.allo(.headline, .heavy))
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Couldn't reach the App Store.")
+                    .font(.hero(24, weight: .heavy))
+                    .tracking(-0.9)
                     .foregroundStyle(Color.ink)
                 Text("Check your connection and try again.")
-                    .font(.allo(.subheadline, .medium))
+                    .font(.allo(size: 16, weight: .semibold, relativeTo: .subheadline))
                     .foregroundStyle(Color.inkSecondary)
                 Button(String(localized: "Try again")) { Task { await store.loadProducts() } }
-                    .buttonStyle(.quiet)
-                    .padding(.top, 4)
+                    .buttonStyle(.inkCompact)
+                    .padding(.top, 10)
             }
-            .frame(maxWidth: .infinity)
-            .surface(cornerRadius: 24, padding: 22)
+            .surface(cornerRadius: Radius.card, padding: 20)
         case .loaded:
-            VStack(spacing: 10) {
+            VStack(spacing: 8) {
                 if let yearly = store.yearlyProduct {
                     PlanCard(title: String(localized: "Yearly"),
                              detail: String(localized: "Just \(store.monthlyEquivalent(of: yearly)) a month"),
-                             price: yearly.displayPrice, per: String(localized: "/year"),
-                             badge: store.yearlySavingsPercent.map { String(localized: "SAVE \($0)%") },
-                             trial: trial.map { String(localized: "\(PlusStore.describe($0.period)) free") },
-                             selected: plan == .yearly) { pick(.yearly) }
+                             price: yearly.displayPrice, per: String(localized: "a year"),
+                             notes: [trial.map { String(localized: "\(PlusStore.describe($0.period)) free") },
+                                     store.yearlySavingsPercent.map { String(localized: "Save \($0)%") }].compactMap { $0 },
+                             wide: true, selected: plan == .yearly) { pick(.yearly) }
                 }
-                if let monthly = store.monthlyProduct {
-                    PlanCard(title: String(localized: "Monthly"),
-                             detail: String(localized: "Flexible, cancel anytime"),
-                             price: monthly.displayPrice, per: String(localized: "/month"),
-                             selected: plan == .monthly) { pick(.monthly) }
-                }
-                if let lifetime = store.lifetimeProduct {
-                    PlanCard(title: String(localized: "Lifetime"),
-                             detail: String(localized: "Pay once, keep forever"),
-                             price: lifetime.displayPrice, per: String(localized: "once"),
-                             selected: plan == .lifetime) { pick(.lifetime) }
+                pair {
+                    if let monthly = store.monthlyProduct {
+                        PlanCard(title: String(localized: "Monthly"),
+                                 detail: String(localized: "Cancel anytime"),
+                                 price: monthly.displayPrice, per: String(localized: "a month"),
+                                 selected: plan == .monthly) { pick(.monthly) }
+                    }
+                    if let lifetime = store.lifetimeProduct {
+                        PlanCard(title: String(localized: "Lifetime"),
+                                 detail: String(localized: "Yours to keep"),
+                                 price: lifetime.displayPrice, per: String(localized: "once"),
+                                 selected: plan == .lifetime) { pick(.lifetime) }
+                    }
                 }
             }
             .disabled(store.isPurchasing)
             .sovaFeedback(.selection, trigger: plan)
             .onAppear(perform: pickAvailablePlan)
+        }
+    }
+
+    /// Two plans side by side, or stacked when the text is large.
+    @ViewBuilder
+    private func pair<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        if typeSize.isAccessibilitySize {
+            VStack(spacing: 8) { content() }
+        } else {
+            HStack(spacing: 8) { content() }.fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -240,26 +275,22 @@ struct PlusView: View {
                 }
                 .animation(.smooth(duration: 0.2), value: ctaTitle)
             }
-            .buttonStyle(.big)
-            .disabled(selectedProduct == nil || store.isPurchasing)
+            .buttonStyle(.big(.indigo))
+            .disabled(selectedProduct == nil || store.isPurchasing || celebrating)
 
             Text(ctaNote)
-                .font(.allo(size: 12, weight: .bold, relativeTo: .caption))
+                .font(.allo(size: 14, weight: .semibold, relativeTo: .footnote))
                 .foregroundStyle(Color.inkSecondary)
                 .multilineTextAlignment(.center)
                 .contentTransition(.opacity)
                 .animation(.smooth(duration: 0.2), value: ctaNote)
         }
         .frame(maxWidth: 560)
-        .padding(.horizontal, 18)
-        .padding(.top, 14)
+        .padding(.horizontal, 16)
+        .padding(.top, 10)
         .padding(.bottom, 6)
         .frame(maxWidth: .infinity)
-        .background {
-            LinearGradient(colors: [Color.canvas.opacity(0), Color.canvas.opacity(0.94), Color.canvas],
-                           startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.35))
-                .ignoresSafeArea()
-        }
+        .background(Color.canvas.ignoresSafeArea())
     }
 
     // MARK: Actions
@@ -285,29 +316,4 @@ struct PlusView: View {
 
 enum PlusPlan: Hashable {
     case yearly, monthly, lifetime
-}
-
-/// A little crown for the Plus owl.
-struct PlusCrown: View {
-    var body: some View {
-        CrownShape()
-            .fill(LinearGradient(colors: [Color(hex: 0xFFE94D), Color(hex: 0xFFA03A)],
-                                 startPoint: .top, endPoint: .bottom))
-            .overlay(CrownShape().stroke(StickerTone.orange.deep, style: StrokeStyle(lineWidth: 2, lineJoin: .round)))
-    }
-}
-
-private struct CrownShape: Shape {
-    func path(in r: CGRect) -> Path {
-        var p = Path()
-        p.move(to: CGPoint(x: r.minX + r.width * 0.06, y: r.maxY))
-        p.addLine(to: CGPoint(x: r.minX, y: r.minY + r.height * 0.22))
-        p.addLine(to: CGPoint(x: r.minX + r.width * 0.3, y: r.minY + r.height * 0.55))
-        p.addLine(to: CGPoint(x: r.midX, y: r.minY))
-        p.addLine(to: CGPoint(x: r.maxX - r.width * 0.3, y: r.minY + r.height * 0.55))
-        p.addLine(to: CGPoint(x: r.maxX, y: r.minY + r.height * 0.22))
-        p.addLine(to: CGPoint(x: r.maxX - r.width * 0.06, y: r.maxY))
-        p.closeSubpath()
-        return p
-    }
 }
