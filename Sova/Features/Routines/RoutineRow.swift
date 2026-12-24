@@ -20,9 +20,6 @@ struct RoutineRow: View {
         return "\(routine.tally(on: .now))/\(routine.target) · " + days
     }
 
-    /// Streaks worth a little party.
-    private static let milestones: Set<Int> = [3, 7, 14, 21, 30, 50, 100, 200, 365]
-
     /// The name with its streak chip, or a slipping tag.
     private func titleLine(ink: Color, done: Bool) -> some View {
         HStack(spacing: 6) {
@@ -66,8 +63,8 @@ struct RoutineRow: View {
     }
 
     private func inkColor(tone: StickerTone, done: Bool) -> Color {
-        guard tone == .indigo else { return tone.deep }
-        return done ? Color.white : StickerTone.indigo.fill
+        guard done else { return tone.onPage }
+        return tone == .indigo ? Color.white : tone.deep
     }
 
     private func icon(tone: StickerTone, ink: Color, done: Bool) -> some View {
@@ -124,9 +121,6 @@ struct RoutineRow: View {
         let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
         if done {
             shape.fill(tone.fill.shadow(.drop(color: tone.shadow, radius: 12, y: 7)))
-            shape.fill(LinearGradient(colors: [Color.white.opacity(0.2), .clear], startPoint: .top, endPoint: .center))
-            shape.strokeBorder(LinearGradient(colors: [Color.white.opacity(0.5), .clear],
-                                              startPoint: .top, endPoint: .center), lineWidth: 1.2)
         } else {
             shape.fill(Color.surface)
             shape.fill(tone.fill.opacity(0.24))
@@ -162,22 +156,37 @@ struct RoutineRow: View {
     }
 
     private func toggle() {
+        let result = RitualActions.advance(routine, router: router)
+        if result != .open { wiggle += 1 }
+        if result == .milestone { cheers += 1 }
+    }
+}
+
+/// Ticking a ritual, the same way everywhere it can be ticked.
+@MainActor
+enum RitualActions {
+    enum Outcome { case open, done, milestone }
+
+    /// Streaks worth a little party.
+    private static let milestones: Set<Int> = [3, 7, 14, 21, 30, 50, 100, 200, 365]
+
+    /// One tap on a ritual's check: moves it on, saves, and celebrates a
+    /// streak milestone once.
+    @discardableResult
+    static func advance(_ routine: Routine, router: AppRouter?) -> Outcome {
         withAnimation(.spring(response: 0.4, dampingFraction: 0.65)) { routine.advance(on: .now) }
-        SovaRefresh.changed(context)
-        guard routine.isDone(on: .now) else { return }
-        wiggle += 1
+        SovaRefresh.changed(routine.modelContext)
+        guard routine.isDone(on: .now) else { return .open }
         let streak = routine.streak
-        // A streak milestone gets sparkles, the flourish and a cheer.
         let key = "celebratedStreak-" + routine.entityID
-        let celebrated = UserDefaults.standard.integer(forKey: key)
-        if Self.milestones.contains(streak), streak != celebrated {
+        if milestones.contains(streak), streak != UserDefaults.standard.integer(forKey: key) {
             UserDefaults.standard.set(streak, forKey: key)
-            cheers += 1
             Haptics.celebrate()
-            router.show(Toast(message: String(localized: "\(streak)-day streak on \(routine.title)! 🔥")))
-        } else if routine.title.lowercased().contains("owl") {
-            Haptics.owl()
+            router?.show(Toast(message: String(localized: "\(streak)-day streak on \(routine.title)! 🔥")))
+            return .milestone
         }
+        if routine.title.lowercased().contains("owl") { Haptics.owl() }
+        return .done
     }
 }
 

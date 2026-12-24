@@ -1,9 +1,8 @@
 import SwiftUI
 import SwiftData
 
-/// Your goals for the season. Up top, the season on an indigo stage: the
-/// average, the next deadline, and your biggest goals as rings around the
-/// owl, each in its own color. Below, quick filters, the goal cards, the
+/// Your goals. Up top, one mountain with every goal as a flag on the trail,
+/// as high as it is done, and the owl waiting at the summit. Below, quick filters, the goal cards, the
 /// ones you've achieved, and the archive.
 struct GoalsView: View {
     @Environment(AppRouter.self) private var router
@@ -20,7 +19,11 @@ struct GoalsView: View {
         let inProgress = live.filter { $0.progress < 1 }
         let achieved = live.filter { $0.progress >= 1 }
         let archived = allGoals.filter(\.isArchived)
-        let shown = inProgress.filter(filter.matches)
+        let counts = GoalFilter.counts(in: inProgress)
+        // A filter that no longer matches anything lets go, so you never get
+        // stuck on an empty list.
+        let active: GoalFilter = inProgress.count > 1 && (counts[filter] ?? 0) > 0 ? filter : .all
+        let shown = inProgress.filter(active.matches)
 
         NavigationStack(path: $path) {
             ScrollView {
@@ -36,22 +39,14 @@ struct GoalsView: View {
                                    message: String(localized: "Add a goal and break it into steps you can check off."),
                                    actionTitle: String(localized: "Set a goal")) { router.sheet = router.newGoalSheet }
                     } else {
+                        GoalSummit(goals: inProgress, achieved: achieved.count)
+
                         if inProgress.count > 1 {
-                            GoalFilterChips(selection: $filter, counts: GoalFilter.counts(in: inProgress))
+                            GoalFilterChips(selection: Binding(get: { active }, set: { filter = $0 }), counts: counts)
                                 .padding(.horizontal, -16)
                         }
 
-                        if shown.isEmpty && !inProgress.isEmpty {
-                            Text(String(localized: "No goals here. Try another filter."))
-                                .font(.allo(.subheadline, .bold))
-                                .foregroundStyle(Color.inkSecondary)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 24)
-                        }
-
-                        ForEach(Array(shown.enumerated()), id: \.element.id) { index, goal in
-                            card(goal, index: index)
-                        }
+                        ForEach(shown) { goal in card(goal) }
 
                         if !achieved.isEmpty {
                             SectionCaps(title: String(localized: "Achieved"), count: "\(achieved.count)")
@@ -134,10 +129,8 @@ struct GoalsView: View {
         return String(localized: "\(inProgress) in progress")
     }
 
-    private func card(_ goal: Goal, index: Int) -> some View {
-        GoalCard(goal: goal, number: index + 1)
-            .rotationEffect(.degrees(index.isMultiple(of: 2) ? -1 : 1))
-            .padding(.top, index == 0 ? 30 : 0)
+    private func card(_ goal: Goal) -> some View {
+        GoalCard(goal: goal)
             .contentShape(.rect)
             .onTapGesture { open(goal) }
             .matchedTransitionSource(id: goal.persistentModelID, in: zoom)
@@ -172,142 +165,6 @@ struct GoalsView: View {
             withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { goal.isArchived = !archived }
             SovaRefresh.changed(context)
         })
-    }
-}
-
-// MARK: - The season
-
-/// The season on indigo: the average, the next deadline, and the biggest
-/// goals as rings around the owl, each in its own color.
-private struct SeasonStage: View {
-    let goals: [Goal]
-    let achieved: Int
-
-    @State private var grown = false
-    @State private var owlTaps = 0
-    @State private var secret = 0
-    @Environment(AppRouter.self) private var router
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private var average: Double {
-        goals.isEmpty ? (achieved > 0 ? 1 : 0) : goals.map(\.progress).reduce(0, +) / Double(goals.count)
-    }
-
-    /// The goal with the nearest deadline that's still ahead or overdue.
-    private var nextDeadline: Goal? {
-        goals.filter { $0.deadline != nil }.min { ($0.deadline ?? .distantFuture) < ($1.deadline ?? .distantFuture) }
-    }
-
-    private var ringed: [Goal] {
-        Array(goals.sorted { $0.progress > $1.progress }.prefix(3))
-    }
-
-    var body: some View {
-        let tone = StickerTone.indigo
-        HStack(alignment: .center, spacing: 16) {
-            GoalRings(goals: ringed, grown: grown, size: 112) {
-                OwlMark(size: 40, happy: average >= 0.5 || owlTaps > 0,
-                        bodyColor: StickerTone.yellow.fill, eyeColor: StickerTone.indigo.fill,
-                        pupilColor: StickerTone.yellow.fill, bellyColor: Color.owlBelly,
-                        celebrate: secret, reactsToTap: false)
-                    .onTapGesture(perform: pokeOwl)
-            }
-            .overlay { SparkleBurst(trigger: secret, radius: CGSize(width: 120, height: 110), count: 14) }
-
-            VStack(alignment: .leading, spacing: 3) {
-                MonoCaps(String(localized: "This season"), color: tone.deep)
-                HStack(alignment: .firstTextBaseline, spacing: 0) {
-                    Text(Int((average * 100).rounded()), format: .number)
-                        .font(.hero(54, weight: .heavy))
-                        .tracking(-2.6)
-                        .contentTransition(.numericText(value: average))
-                    Text("%").font(.hero(24, weight: .heavy)).opacity(0.6)
-                }
-                .foregroundStyle(tone.deep)
-                Text(goals.count == 1 ? String(localized: "on your goal")
-                     : String(localized: "average across \(goals.count) goals"))
-                    .font(.allo(size: 13, weight: .heavy, relativeTo: .footnote))
-                    .foregroundStyle(Color.white.opacity(0.7))
-                if let goal = nextDeadline, let text = goal.deadlineText {
-                    TiltPill(text: "⏳ " + goal.title + " · " + text,
-                             tone: (goal.daysLeft ?? 99) <= 7 ? .pink : .yellow, tilt: -3, size: 12)
-                        .lineLimit(1)
-                        .padding(.top, 6)
-                } else if achieved > 0 {
-                    TiltPill(text: String(localized: "\(achieved) achieved 🏆"), tone: .mint, tilt: 3, size: 12)
-                        .padding(.top, 6)
-                }
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(20)
-        .background {
-            ZStack {
-                tone.fill
-                SparkleDot(color: StickerTone.pink.fill, size: 14)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    .padding(.leading, 150).padding(.top, 22)
-                SparkleDot(color: StickerTone.mint.fill, size: 10)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-                    .padding(.trailing, 26).padding(.bottom, 22)
-            }
-        }
-        .clipShape(.rect(cornerRadius: Radius.hero, style: .continuous))
-        .shadow(color: StickerTone.indigo.shadow, radius: 18, y: 10)
-        .onAppear {
-            withAnimation(reduceMotion ? nil : .spring(response: 1.0, dampingFraction: 0.8).delay(0.1)) { grown = true }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(String(localized: "This season"))
-        .accessibilityValue(String(localized: "\(Int((average * 100).rounded())) percent average across \(goals.count) goals"))
-    }
-
-    /// A small secret: poke the owl five times for a pep talk and sparkles.
-    private func pokeOwl() {
-        owlTaps += 1
-        Haptics.owl()
-        if owlTaps == 5 {
-            owlTaps = 0
-            secret += 1
-            Haptics.celebrate()
-            router.show(Toast(message: String(localized: "Hoo! Big goals look good on you. 🦉")))
-        }
-    }
-}
-
-/// Up to three goals as nested rings, like a target, around a center view.
-struct GoalRings<Center: View>: View {
-    let goals: [Goal]
-    let grown: Bool
-    var size: CGFloat = 128
-    @ViewBuilder var center: Center
-
-    var body: some View {
-        let line: CGFloat = 11
-        let gap: CGFloat = 4
-        ZStack {
-            ForEach(Array(goals.enumerated()), id: \.element.id) { index, goal in
-                let tone = StickerTone(goal.accent)
-                let color = tone == .indigo ? StickerTone.lilac.fill : tone.fill
-                let inset = CGFloat(index) * (line + gap) + line / 2
-                Circle()
-                    .stroke(Color.white.opacity(0.1), lineWidth: line)
-                    .padding(inset)
-                Circle()
-                    .trim(from: 0, to: grown ? max(0.001, goal.progress) : 0.001)
-                    .stroke(color, style: StrokeStyle(lineWidth: line, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .padding(inset)
-                    .animation(.spring(response: 0.9, dampingFraction: 0.8).delay(Double(index) * 0.08), value: grown)
-                    .animation(.spring(response: 0.6, dampingFraction: 0.8), value: goal.progress)
-            }
-            if goals.isEmpty {
-                Circle().stroke(Color.white.opacity(0.1), lineWidth: line).padding(line / 2)
-            }
-            center
-        }
-        .frame(width: size, height: size)
-        .accessibilityHidden(true)
     }
 }
 
@@ -438,7 +295,8 @@ private struct TrophyRow: View {
                     .foregroundStyle(archived ? Color.inkSecondary : Color.ink)
                     .lineLimit(1)
                 Text(archived ? String(localized: "\(Int((goal.progress * 100).rounded()))% · archived")
-                              : String(localized: "Achieved · \(goal.steps.count) steps"))
+                              : goal.steps.count == 1 ? String(localized: "Achieved · 1 step")
+                              : goal.steps.isEmpty ? String(localized: "Achieved") : String(localized: "Achieved · \(goal.steps.count) steps"))
                     .font(.allo(.footnote, .bold))
                     .foregroundStyle(Color.inkTertiary)
             }

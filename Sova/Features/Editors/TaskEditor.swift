@@ -197,10 +197,12 @@ struct TaskEditor: View {
                         VStack(alignment: .leading, spacing: 14) {
                             FlowChips(choices: DayChoice.allCases, selection: $day, tone: tone) { $0.label }
                             if day == .custom {
+                                // An overdue task keeps its own day in range, so
+                                // opening it never moves the date by itself.
                                 DatePicker(String(localized: "Date"), selection: $date,
-                                           in: Date.now.startOfDay..., displayedComponents: .date)
+                                           in: min(Date.now.startOfDay, task?.dueDate?.startOfDay ?? .now)..., displayedComponents: .date)
                                     .datePickerStyle(.graphical)
-                                    .tint(tone == .yellow || tone == .lime ? tone.deep : tone.fill)
+                                    .tint(tone == .yellow || tone == .lime ? tone.onPage : tone.fill)
                                     .transition(.opacity.combined(with: .move(edge: .top)))
                             }
                             if day != .none {
@@ -304,7 +306,7 @@ struct TaskEditor: View {
                     } label: {
                         Image(systemName: item.done ? "checkmark.circle.fill" : "circle")
                             .font(.system(size: 22, weight: .semibold))
-                            .foregroundStyle(item.done ? (tone == .yellow || tone == .lime ? tone.deep : tone.fill) : Color.inkTertiary)
+                            .foregroundStyle(item.done ? tone.onPage : Color.inkTertiary)
                             .contentTransition(.symbolEffect(.replace))
                             .contentShape(Circle().inset(by: -11))
                     }

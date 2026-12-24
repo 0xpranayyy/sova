@@ -119,6 +119,9 @@
 - **The owl, watchOS:** `WatchShared/WatchOwl.swift`. `WatchOwl` is a static `Canvas` drawing with `lid`, `wingLeft`, `wingRight` and `breath` inputs. `LiveWatchOwl` drives them from one `TimelineView` clock (30 fps), using `OwlMotion`: breath 1.2% over 3.6 s, wings 1.8° / 1.5° on 3.1 s / 3.7 s, and a 7.2 s blink loop (one blink, then a double). Complications use the static `WatchOwl`.
 - **The film owl:** `owl()` and `hopState()` in the film renderer (scratchpad, not committed). It uses the same tokens as the apps.
 
+### The scenes
+Every tab opens on one flat scene drawn from real data, in `Harmony` tints: Today is the sky (`DayScene`), Tasks a branch (`WeekBranch`), Rituals a garden (`RitualGarden`), Goals a mountain (`GoalSummit`), Insights a constellation (`WeekConstellation`). Hills, clouds, leaves and sparkles are shared in `Components/Scenes/SceneKit.swift`. A scene plays once when it appears, then only the owl moves.
+
 ### The owner's rules
 - 2026-11-21: "stick to the original branding, use original logo". Flat sticker colors only, no gradients, glows or glass in brand motion.
 - Celebrations (Day done, poke) may be playful; everything seen often stays calm.

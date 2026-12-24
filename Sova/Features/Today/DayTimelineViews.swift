@@ -82,6 +82,8 @@ struct DayHeaderCard: View {
                 .padding(.bottom, 26)
         }
         .frame(height: 212)
+        // The scene is a fixed picture, so its text stops growing before it spills.
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .clipShape(.rect(cornerRadius: Radius.hero, style: .continuous))
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.8), value: part)
     }

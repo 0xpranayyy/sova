@@ -137,8 +137,11 @@ final class Routine {
             let day = today.adding(days: -offset)
             if day < createdAt.startOfDay { break }
             guard isScheduled(on: day) else { continue }
+            let kept = isDone(on: day)
+            // Today isn't missed until it's over.
+            if offset == 0 && !kept { continue }
             scheduled += 1
-            if isDone(on: day) { done += 1 }
+            if kept { done += 1 }
         }
         return scheduled == 0 ? 0 : Double(done) / Double(scheduled)
     }

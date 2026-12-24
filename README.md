@@ -84,10 +84,10 @@ Give a goal a deadline, break it into steps and link tasks to it. Every step you
 | | |
 | :-- | :-- |
 | **Today** | A greeting, the owl inside a ring that fills as you finish things, one **Up Next** card, today's rituals as sticker tiles, overdue and open tasks, and what you've done |
-| **Tasks** | A Tasks tab with everything grouped into Overdue, Today, Tomorrow, the days ahead, Later and Someday, plus a 7-day strip to see one day. Natural-language capture, repeats (daily, weekdays, weekly, monthly, yearly), alerts at the time or a few minutes before, swipe to finish or push to tomorrow, and Undo everywhere |
-| **Rituals** | Weekday schedules, morning / afternoon / evening / anytime groups, 🔥 streaks and a week view on an indigo stage |
-| **Goals** | Deadlines, numbered steps, linked tasks, a big percentage and archiving |
-| **Insights** | This week's bars, a 17-week activity calendar and which rituals you keep most |
+| **Tasks** | A Tasks tab with everything grouped into Overdue, Today, Tomorrow, the days ahead, Later and Someday, under the week ahead as a branch with a fruit per task. Tap a day to see just that one. Natural-language capture, repeats (daily, weekdays, weekly, monthly, yearly), alerts at the time or a few minutes before, swipe to finish or push to tomorrow, and Undo everywhere |
+| **Rituals** | Weekday schedules, morning / afternoon / evening / anytime groups, 🔥 streaks and a garden that grows a flower for every full day |
+| **Goals** | Every goal as a flag climbing one mountain, deadlines, numbered steps, linked tasks, a big percentage and archiving |
+| **Insights** | Your week as a constellation, a 17-week activity calendar and which rituals you keep most |
 | **Editors** | Every task, ritual and goal is made on a live sticker preview, with quick choices instead of form rows |
 | **Widgets** | Today, **My Day** (large, with tasks and rituals you tick right there), Rituals and Lock Screen |
 | **Siri** | "Add a task in Sova", "Tick off a ritual in Sova", "Show my day in Sova", plus Shortcuts |

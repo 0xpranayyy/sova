@@ -32,6 +32,21 @@ enum StickerTone: String, CaseIterable {
         }
     }
 
+    /// Text and glyphs in this tone straight on the page or a card: the deep
+    /// shade by day, the bright one after dark, where deep would vanish.
+    var onPage: Color {
+        switch self {
+        case .yellow: Color(light: 0x5E4A00, dark: 0xFFE94D)
+        case .mint: Color(light: 0x0B5A3C, dark: 0x4DF2B0)
+        case .lilac: Color(light: 0x4423B8, dark: 0xD9CEFF)
+        case .pink: Color(light: 0x5E0A26, dark: 0xFF86AF)
+        case .orange: Color(light: 0x6B3400, dark: 0xFFA03A)
+        case .cyan: Color(light: 0x063F73, dark: 0x3DCBFF)
+        case .lime: Color(light: 0x2F5A00, dark: 0xC2F53A)
+        case .indigo: Color(light: 0x2B1677, dark: 0xB9AEF0)
+        }
+    }
+
     /// A soft shadow in a deeper shade of the tone.
     var shadow: Color {
         self == .indigo ? Color(hex: 0x120840).opacity(0.35) : deep.opacity(0.22)

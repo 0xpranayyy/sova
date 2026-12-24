@@ -271,17 +271,6 @@ struct TodayView: View {
         return items
     }
 
-    @ViewBuilder
-    private func row(_ entry: TimelineEntry) -> some View {
-        let base = DayRow(entry: entry) { open(entry) }
-            .cardRow(top: 4, bottom: 4)
-        if case .task(let task) = entry.source {
-            base.taskSwipeActions(task)
-        } else {
-            base
-        }
-    }
-
     private func open(_ entry: TimelineEntry) {
         switch entry.source {
         case .task(let t): router.sheet = .task(t)
@@ -335,111 +324,20 @@ struct ComingUpCard: View {
     }
 }
 
-/// The day on an indigo stage: the owl inside a ring that fills as you
-/// finish things, with today's numbers floating as stickers.
-struct DayStage: View {
-    let greeting: String
-    let done: Int
-    let total: Int
-    let streak: Int
-    /// Called with the owl's place on screen when the last thing of the day
-    /// is ticked. Without it, the stage asks for a rating itself.
-    var onDayComplete: ((CGRect) -> Void)? = nil
-
-    @Environment(\.requestReview) private var requestReview
-
-    @State private var cheers = 0
-    @State private var owlFrame: CGRect = .zero
-
-    private var progress: Double { total == 0 ? 0 : Double(done) / Double(total) }
-
-    var body: some View {
-        GeometryReader { geo in
-            let w = geo.size.width
-            let h = geo.size.height
-            ZStack {
-                StickerTone.indigo.fill
-
-                // Progress ring around the owl.
-                ZStack {
-                    Circle().stroke(Color.white.opacity(0.12), lineWidth: 15)
-                    Circle()
-                        .trim(from: 0, to: max(0.001, progress))
-                        .stroke(StickerTone.yellow.fill, style: StrokeStyle(lineWidth: 15, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                        .opacity(progress > 0 ? 1 : 0)
-                }
-                .frame(width: 172, height: 172)
-                .position(x: w / 2, y: h * 0.56)
-                .animation(.spring(response: 0.8, dampingFraction: 0.8), value: progress)
-
-                SparkleBurst(trigger: cheers)
-                    .position(x: w / 2, y: h * 0.56)
-
-                OwlMark(size: 84, happy: total > 0 && done == total,
-                        bodyColor: StickerTone.yellow.fill, eyeColor: StickerTone.indigo.fill,
-                        pupilColor: StickerTone.yellow.fill, bellyColor: Color.owlBelly,
-                        celebrate: cheers)
-                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { owlFrame = $0 }
-                    .position(x: w / 2, y: h * 0.57)
-
-                MonoCaps(greeting, color: StickerTone.indigo.deep)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 20)
-                    .position(x: w / 2, y: 26)
-
-                TiltPill(text: total == 0 ? String(localized: "A clear day")
-                         : String(localized: "\(done) of \(total) done"), tone: .yellow, tilt: -6)
-                    .contentTransition(.numericText(value: Double(done)))
-                    .position(x: w * 0.2, y: h * 0.66)
-                if streak > 1 {
-                    TiltPill(text: String(localized: "\(streak)-day streak"), tone: .mint, tilt: 6)
-                        .position(x: w * 0.8, y: h * 0.44)
-                }
-
-                SparkleDot(color: StickerTone.pink.fill, size: 18).position(x: w * 0.9, y: h * 0.82)
-                SparkleDot(color: StickerTone.mint.fill, size: 15).position(x: w * 0.14, y: h * 0.36)
-                SparkleDot(color: StickerTone.yellow.fill, size: 12).position(x: w * 0.84, y: h * 0.16)
-            }
-        }
-        .frame(height: 250)
-        .clipShape(.rect(cornerRadius: Radius.hero, style: .continuous))
-        .shadow(color: StickerTone.indigo.shadow, radius: 18, y: 10)
-        .onChange(of: done) { old, new in
-            // The last thing of the day: the owl hops, sparkles burst, and a
-            // rolling haptic plays.
-            if total > 0, new == total, old < total {
-                cheers += 1
-                Haptics.celebrate()
-                if let onDayComplete {
-                    onDayComplete(owlFrame)
-                } else if ReviewPrompt.shouldAskAfterCelebration() {
-                    Task {
-                        try? await Task.sleep(for: .seconds(2.5))
-                        requestReview()
-                    }
-                }
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(greeting)
-        .accessibilityValue(String(localized: "\(done) of \(total) done"))
-    }
-}
-
 /// The one thing to do next: a yellow block with big buttons.
 struct UpNextCard: View {
     let entry: TimelineEntry
     var onOpen: () -> Void
 
     @Environment(AppRouter.self) private var router
-    private let tone = StickerTone.yellow
-    /// Soft butter by day, soft lavender at night, with text tinted to match.
-    private var night: Bool { DayPart.current.isNight }
-    private var cardFill: Color { night ? Color(hex: 0xE6DEFF) : Color(hex: 0xFFF3A6) }
-    private var cardInk: Color { night ? Color(hex: 0x3A2595) : tone.deep }
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
+        // Soft butter by day, soft lavender at night, with text tinted to
+        // match; both go deep in dark mode, so the card never glows.
+        let night: Bool = DayPart.current.isNight
+        let harmony = Harmony.tone(night ? .lilac : .yellow, dark: scheme == .dark)
+        let cardInk: Color = harmony.ink
         HStack(spacing: 14) {
             Button(action: complete) {
                 RoundedRectangle(cornerRadius: 11, style: .continuous)
@@ -472,7 +370,7 @@ struct UpNextCard: View {
                     Image(systemName: "arrow.turn.up.right")
                         .font(.system(size: 14, weight: .heavy))
                         .frame(width: 36, height: 36)
-                        .background(Color.white, in: .circle)
+                        .background(harmony.isDark ? harmony.soft : Color.white, in: .circle)
                         .contentShape(Circle().inset(by: -4))
                 }
                 .buttonStyle(.pressable)
@@ -483,7 +381,7 @@ struct UpNextCard: View {
         .padding(.horizontal, 18)
         .padding(.vertical, 16)
         .frame(maxWidth: .infinity, minHeight: 78, alignment: .leading)
-        .background(cardFill, in: .rect(cornerRadius: Radius.card, style: .continuous))
+        .background(harmony.bg, in: .rect(cornerRadius: Radius.card, style: .continuous))
         .contentShape(.rect)
         .onTapGesture(perform: onOpen)
     }
@@ -531,7 +429,7 @@ struct UpNextCard: View {
         switch entry.source {
         case .task(let t): TaskActions.toggle(t, router: router)
         case .routine(let r):
-            withAnimation(.spring(response: 0.4, dampingFraction: 0.82)) { r.advance(on: .now) }
+            RitualActions.advance(r, router: router)
         }
     }
 }
@@ -545,6 +443,8 @@ struct RitualCard: View {
     var onOpen: () -> Void
 
     @State private var wiggle = 0
+    @State private var cheers = 0
+    @Environment(AppRouter.self) private var router
 
     /// The tile's content: icon and check, the name, and a count or tag.
     private func tile(tone: StickerTone, ink: Color, done: Bool) -> some View {
@@ -552,7 +452,7 @@ struct RitualCard: View {
             HStack(alignment: .top) {
                 Image(systemName: routine.symbol)
                     .font(.system(size: done ? 24 : 18, weight: .semibold))
-                    .foregroundStyle(done ? ink : (tone == .indigo ? Color.white : tone.deep))
+                    .foregroundStyle(done ? ink : tone.onPage)
                     .frame(width: done ? nil : 36, height: done ? nil : 36)
                     .background(done ? Color.clear : tone.fill.opacity(0.35), in: .rect(cornerRadius: 12, style: .continuous))
                 Spacer()
@@ -599,29 +499,35 @@ struct RitualCard: View {
             .frame(maxWidth: width == nil ? .infinity : nil, alignment: .topLeading)
             .background { tileBackground(tone, done: done) }
             .wiggle(on: wiggle)
+            .overlay { SparkleBurst(trigger: cheers, radius: CGSize(width: 90, height: 80), count: 10) }
             .rotationEffect(.degrees(done ? tilt : 0))
             .contentShape(.rect)
             .onTapGesture(perform: onOpen)
             .animation(.spring(response: 0.4, dampingFraction: 0.7), value: done)
             .accessibilityElement(children: .combine)
             .accessibilityAction(named: Text(actionName)) {
-                withAnimation { routine.advance(on: .now) }
+                advance()
+            }
+            .contextMenu {
+                Button(actionName, systemImage: done ? "arrow.uturn.backward" : "checkmark.circle", action: advance)
+                Button(String(localized: "Edit Ritual"), systemImage: "pencil", action: onOpen)
             }
     }
 
     @ViewBuilder
     private func check(tone: StickerTone, done: Bool) -> some View {
         if routine.isCounted {
-            CountCheck(routine: routine, ink: tone.deep, fill: tone.fill, size: 30, action: advance)
+            CountCheck(routine: routine, ink: done ? tone.deep : tone.onPage, fill: tone.fill, size: 30, action: advance)
         } else {
-            CheckButton(isOn: done, color: tone.deep, round: true, size: 30, checkColor: tone.fill,
+            CheckButton(isOn: done, color: done ? tone.deep : tone.onPage, round: true, size: 30, checkColor: tone.fill,
                         label: routine.title, action: advance)
         }
     }
 
     private func advance() {
-        withAnimation(.spring(response: 0.4, dampingFraction: 0.65)) { routine.advance(on: .now) }
-        if routine.isDone(on: .now) { wiggle += 1 }
+        let result = RitualActions.advance(routine, router: router)
+        if result != .open { wiggle += 1 }
+        if result == .milestone { cheers += 1 }
     }
 
     @ViewBuilder
@@ -730,20 +636,6 @@ struct DayRow: View {
         .environment(AppRouter())
         .environment(WaveDirector())
         .modelContainer(for: [TaskItem.self, Goal.self, Milestone.self, Routine.self], inMemory: true)
-}
-
-/// Small, kind lines from the owl, for anyone who pulls down on Today.
-enum OwlMorningLines {
-    static let all = [
-        String(localized: "🦉 One thing at a time. You've got this."),
-        String(localized: "🦉 Tip: swipe a task right to finish it, left to move it."),
-        String(localized: "🦉 Hoo! Drink some water. The owl insists."),
-        String(localized: "🦉 Done is better than perfect."),
-        String(localized: "🦉 Tip: long-press the Sova icon for quick actions."),
-        String(localized: "🦉 Tip: type “every Monday” and a task repeats."),
-    ]
-
-    static func random() -> String { all.randomElement() ?? all[0] }
 }
 
 /// One line of Today's timeline.

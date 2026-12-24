@@ -109,7 +109,7 @@ struct RoutineEditor: View {
                                     .font(.allo(size: 16, weight: .heavy, relativeTo: .body))
                                     .foregroundStyle(Color.ink)
                             }
-                            .tint(tone == .yellow || tone == .lime ? tone.deep : tone.fill)
+                            .tint(tone == .yellow || tone == .lime ? tone.onPage : tone.fill)
                             if let usual = routine?.usualMinutes, usual != reminderMinutes {
                                 suggestedTime(usual)
                             }

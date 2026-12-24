@@ -13,6 +13,8 @@ struct QuickCaptureView: View {
     @State private var text = ""
     @State private var day: DayChoice = .today
     @State private var added = 0
+    /// The sheet is as tall as what you've typed.
+    @State private var height: CGFloat = 200
     @FocusState private var focused: Bool
 
     enum DayChoice: CaseIterable {
@@ -101,33 +103,38 @@ struct QuickCaptureView: View {
             .padding(.top, 12)
 
             HStack(spacing: 8) {
-                if let due = parsed.dueDate {
-                    Token(symbol: "calendar",
-                          text: parsed.hasTime
-                            ? due.formatted(.dateTime.weekday(.abbreviated).day().hour().minute())
-                            : due.relativeDayText(includingTime: false))
-                } else {
-                    ForEach(DayChoice.allCases, id: \.self) { choice in
-                        Button {
-                            withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) { day = choice }
-                        } label: {
-                            Token(symbol: nil, text: choice.label, selected: day == choice, accent: accent)
+                // What Sova read scrolls, so the buttons never get pushed out.
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) {
+                        if let due = parsed.dueDate {
+                            Token(symbol: "calendar",
+                                  text: parsed.hasTime
+                                    ? due.formatted(.dateTime.weekday(.abbreviated).day().hour().minute())
+                                    : due.relativeDayText(includingTime: false))
+                        } else {
+                            ForEach(DayChoice.allCases, id: \.self) { choice in
+                                Button {
+                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) { day = choice }
+                                } label: {
+                                    Token(symbol: nil, text: choice.label, selected: day == choice, accent: accent)
+                                }
+                                .buttonStyle(.pressable)
+                            }
                         }
-                        .buttonStyle(.pressable)
+                        if parsed.repeatRule != .none {
+                            Token(symbol: "repeat", text: parsed.repeatRule.label)
+                        }
+                        if parsed.priority != .low {
+                            Token(symbol: "flag", text: parsed.priority == .high ? String(localized: "High") : String(localized: "Medium"))
+                        }
+                        if let goal = parsedGoal {
+                            Token(symbol: goal.symbol, text: goal.title)
+                                .lineLimit(1)
+                        }
                     }
                 }
-                if parsed.repeatRule != .none {
-                    Token(symbol: "repeat", text: parsed.repeatRule.label)
-                }
-                if parsed.priority != .low {
-                    Token(symbol: "flag", text: parsed.priority == .high ? String(localized: "High") : String(localized: "Medium"))
-                }
-                if let goal = parsedGoal {
-                    Token(symbol: goal.symbol, text: goal.title)
-                        .lineLimit(1)
-                        .layoutPriority(-1)
-                }
-                Spacer(minLength: 4)
+                .scrollIndicators(.hidden)
+                .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
                 Button(action: openDetails) {
                     Image(systemName: "slider.horizontal.3")
                         .font(.allo(.subheadline, .medium))
@@ -154,7 +161,10 @@ struct QuickCaptureView: View {
         .padding(.horizontal, 22)
         .padding(.top, 26)
         .padding(.bottom, 12)
-        .presentationDetents([.height(200)])
+        .fixedSize(horizontal: false, vertical: true)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = max(200, $0) }
+        .frame(maxHeight: .infinity, alignment: .top)
+        .presentationDetents([.height(height)])
         .presentationDragIndicator(.visible)
         .presentationBackground(Color.canvas)
         .sovaFeedback(.success, trigger: added)
@@ -162,7 +172,13 @@ struct QuickCaptureView: View {
         .sovaFeedback(.selection, trigger: parsed.priority)
         .sovaFeedback(.selection, trigger: parsed.repeatRule)
         .sovaFeedback(.selection, trigger: parsed.goalIndex)
-        .task { focused = true }
+        .task {
+            if !router.captureDraft.isEmpty {
+                text = router.captureDraft
+                router.captureDraft = ""
+            }
+            focused = true
+        }
     }
 
     @discardableResult

@@ -5,6 +5,9 @@ import SwiftData
 /// with what Sova understood shown as chips underneath (when, goal,
 /// priority). Return adds it and keeps the line ready for the next one.
 struct InlineAdd: View {
+    /// The day picked on the branch, so a new task lands where you're looking.
+    var day: Date? = nil
+
     @Environment(\.modelContext) private var context
     @Query(filter: #Predicate<Goal> { !$0.isArchived }, sort: \Goal.createdAt) private var goals: [Goal]
     @State private var text = ""
@@ -12,6 +15,7 @@ struct InlineAdd: View {
     @FocusState private var focused: Bool
 
     private var parsed: ParsedTask { QuickParse.parse(text, goals: goals.map(\.title)) }
+    private var fallbackDay: Date { day ?? Date.now.startOfDay }
     private var parsedGoal: Goal? {
         guard let i = parsed.goalIndex, goals.indices.contains(i) else { return nil }
         return goals[i]
@@ -56,11 +60,14 @@ struct InlineAdd: View {
 
     /// What Sova read from the text, or hints for what it can read.
     private var chips: some View {
-        HStack(spacing: 6) {
+        FlowLayout(spacing: 6) {
             if let due = parsed.dueDate {
                 chip("calendar", due.relativeDayText(includingTime: parsed.hasTime), on: true)
             } else {
-                chip("calendar", String(localized: "Today"), on: false)
+                chip("calendar", fallbackDay.relativeDayText(includingTime: false), on: day != nil)
+            }
+            if parsed.repeatRule != .none {
+                chip("repeat", parsed.repeatRule.label, on: true)
             }
             if let goal = parsedGoal {
                 chip(goal.symbol, goal.title, on: true)
@@ -90,7 +97,7 @@ struct InlineAdd: View {
     private func add() {
         let p = parsed
         guard !p.title.isEmpty else { return }
-        let task = TaskItem(title: p.title, dueDate: p.dueDate ?? Date.now.startOfDay,
+        let task = TaskItem(title: p.title, dueDate: p.dueDate ?? fallbackDay,
                             hasTime: p.dueDate != nil && p.hasTime, priority: p.priority,
                             accent: SovaTheme.current.accent)
         task.repeatRule = p.repeatRule

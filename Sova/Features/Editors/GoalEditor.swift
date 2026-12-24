@@ -115,9 +115,9 @@ struct GoalEditor: View {
                                 }
                             if deadlineChoice == .custom {
                                 DatePicker(String(localized: "Date"), selection: $deadline,
-                                           in: Date.now.startOfDay..., displayedComponents: .date)
+                                           in: min(Date.now.startOfDay, goal?.deadline?.startOfDay ?? .now)..., displayedComponents: .date)
                                     .datePickerStyle(.graphical)
-                                    .tint(tone == .yellow || tone == .lime ? tone.deep : tone.fill)
+                                    .tint(tone == .yellow || tone == .lime ? tone.onPage : tone.fill)
                                     .transition(.opacity.combined(with: .move(edge: .top)))
                             }
                         }
@@ -173,7 +173,8 @@ struct GoalEditor: View {
         guard hasDeadline else { return String(localized: "No rush. You can add one later.") }
         let days = Calendar.current.dateComponents([.day], from: Date.now.startOfDay, to: deadline.startOfDay).day ?? 0
         return deadline.formatted(.dateTime.weekday(.abbreviated).day().month(.wide).year())
-            + " · " + String(localized: "\(days) days from today")
+            + " · " + (days == 0 ? String(localized: "today") : days == 1 ? String(localized: "tomorrow")
+                         : String(localized: "\(days) days from today"))
     }
 
     // MARK: Steps
@@ -344,12 +345,12 @@ struct GoalEditor: View {
         var parts: [String] = []
         if hasDeadline {
             let days = Calendar.current.dateComponents([.day], from: Date.now.startOfDay, to: deadline.startOfDay).day ?? 0
-            parts.append(String(localized: "\(days) days left"))
+            parts.append(days == 1 ? String(localized: "1 day left") : String(localized: "\(days) days left"))
         } else {
             parts.append(String(localized: "No deadline"))
         }
         let count = goal?.steps.count ?? draftSteps.count
-        if count > 0 { parts.append(String(localized: "\(count) steps")) }
+        if count > 0 { parts.append(count == 1 ? String(localized: "1 step") : String(localized: "\(count) steps")) }
         return parts.joined(separator: " · ")
     }
 

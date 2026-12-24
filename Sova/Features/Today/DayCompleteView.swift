@@ -66,10 +66,10 @@ struct DayCompleteView: View {
 
             HStack(spacing: 8) {
                 if summary.tasks > 0 {
-                    TiltPill(text: String(localized: "\(summary.tasks) tasks done"), tone: .yellow, tilt: -4)
+                    TiltPill(text: summary.tasks == 1 ? String(localized: "1 task done") : String(localized: "\(summary.tasks) tasks done"), tone: .yellow, tilt: -4)
                 }
                 if summary.rituals > 0 {
-                    TiltPill(text: String(localized: "\(summary.rituals) rituals kept"), tone: .mint, tilt: 3)
+                    TiltPill(text: summary.rituals == 1 ? String(localized: "1 ritual kept") : String(localized: "\(summary.rituals) rituals kept"), tone: .mint, tilt: 3)
                 }
                 if summary.streak > 1 {
                     TiltPill(text: String(localized: "\(summary.streak)-day streak"), tone: .pink, tilt: -3)

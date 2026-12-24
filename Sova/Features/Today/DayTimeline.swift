@@ -19,8 +19,8 @@ enum DaySection: Int, CaseIterable, Identifiable {
     var range: String? {
         switch self {
         case .morning: "06—12"
-        case .afternoon: "12—18"
-        case .evening: "18—24"
+        case .afternoon: "12—17"
+        case .evening: "17—24"
         default: nil
         }
     }
@@ -31,7 +31,7 @@ enum DaySection: Int, CaseIterable, Identifiable {
         case .overdue: -1
         case .morning: 0
         case .afternoon: 12 * 60
-        case .evening: 18 * 60
+        case .evening: 17 * 60
         case .anytime: 24 * 60
         }
     }
@@ -39,7 +39,7 @@ enum DaySection: Int, CaseIterable, Identifiable {
     static func forHour(_ hour: Int) -> DaySection {
         switch hour {
         case 0..<12: .morning
-        case 12..<18: .afternoon
+        case 12..<17: .afternoon
         default: .evening
         }
     }

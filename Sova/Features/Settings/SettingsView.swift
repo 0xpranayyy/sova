@@ -289,11 +289,11 @@ struct SettingsView: View {
                     .overlay { SparkleBurst(trigger: secret, radius: CGSize(width: 110, height: 90), count: 14) }
             }
             HStack(spacing: 8) {
-                TiltPill(text: String(localized: "\(done) tasks done"), tone: .yellow, tilt: -3, size: 12)
+                TiltPill(text: done == 1 ? String(localized: "1 task done") : String(localized: "\(done) tasks done"), tone: .yellow, tilt: -3, size: 12)
                 if streak > 1 {
                     TiltPill(text: String(localized: "🔥 \(streak)-day streak"), tone: .mint, tilt: 3, size: 12)
                 }
-                TiltPill(text: String(localized: "\(allRoutines.count) rituals"), tone: .pink, tilt: -2, size: 12)
+                TiltPill(text: allRoutines.count == 1 ? String(localized: "1 ritual") : String(localized: "\(allRoutines.count) rituals"), tone: .pink, tilt: -2, size: 12)
             }
         }
         .padding(20)
@@ -565,11 +565,11 @@ private struct AppearanceTiles: View {
     @ViewBuilder
     private func preview(_ option: Appearance) -> some View {
         switch option.rawValue {
-        case Appearance.light.rawValue: mini(paper: Color(hex: 0xFCFCFA), card: .white, ink: Color(hex: 0x15102E))
+        case Appearance.light.rawValue: mini(paper: Color(hex: 0xFAF5EC), card: .white, ink: Color(hex: 0x15102E))
         case Appearance.dark.rawValue: mini(paper: Color(hex: 0x0E0B1F), card: Color(hex: 0x1B1636), ink: Color(hex: 0xF4F1FF))
         default:
             HStack(spacing: 0) {
-                mini(paper: Color(hex: 0xFCFCFA), card: .white, ink: Color(hex: 0x15102E))
+                mini(paper: Color(hex: 0xFAF5EC), card: .white, ink: Color(hex: 0x15102E))
                 mini(paper: Color(hex: 0x0E0B1F), card: Color(hex: 0x1B1636), ink: Color(hex: 0xF4F1FF))
             }
         }

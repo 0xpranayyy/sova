@@ -59,7 +59,10 @@ struct SearchView: View {
                             Text(String(localized: "Nothing called “\(needle)”"))
                                 .font(.allo(size: 18, weight: .heavy, relativeTo: .headline))
                                 .foregroundStyle(Color.ink)
-                            Button(String(localized: "Add it as a task")) { router.sheet = .quickTask }
+                            Button(String(localized: "Add it as a task")) {
+                                router.captureDraft = needle
+                                router.sheet = .quickTask
+                            }
                                 .buttonStyle(.inkCompact)
                         }
                         .frame(maxWidth: .infinity)

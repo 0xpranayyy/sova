@@ -60,8 +60,8 @@ extension Color {
                                   dark: UIColor(white: 0, alpha: 0.35))
     /// The owl's pale yellow belly.
     static let owlBelly = Color(hex: 0xFFF4A8)
-    /// Overdue and warning text on white.
-    static let alertInk = Color(hex: 0xC21E5A)
+    /// Overdue and warning text on the page.
+    static let alertInk = Color(light: 0xC21E5A, dark: 0xFF86AF)
 
     static let skyMorning = StickerTone.orange.fill
     static let skyAfternoon = StickerTone.yellow.fill
