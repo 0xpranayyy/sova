@@ -109,11 +109,6 @@ struct PeriodTiles: View {
                     .foregroundStyle(on ? sky.deep : Color.inkSecondary)
                     .frame(maxWidth: .infinity, minHeight: 70)
                     .background(on ? sky.fill : Color.well, in: .rect(cornerRadius: 18, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .strokeBorder(sky.deep.opacity(on ? 0.9 : 0), lineWidth: 2)
-                    }
-                    .rotationEffect(.degrees(on ? -2 : 0))
                 }
                 .buttonStyle(.pressable)
                 .accessibilityLabel(period.name)
@@ -197,7 +192,6 @@ struct ToneSymbolGrid: View {
                         .frame(maxWidth: .infinity)
                         .frame(height: 46)
                         .background(on ? tone.fill : Color.well, in: .rect(cornerRadius: 14, style: .continuous))
-                        .rotationEffect(.degrees(on ? -4 : 0))
                 }
                 .buttonStyle(.pressable)
                 .accessibilityLabel(symbol.replacingOccurrences(of: ".", with: " "))

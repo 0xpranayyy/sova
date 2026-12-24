@@ -1,67 +1,68 @@
 import SwiftUI
 
-/// This week as a garden: every day grows a plant, as tall as the share of
-/// that day's rituals you kept, and a day you kept them all blooms.
+/// The top of Rituals: this week as a garden. Every day grows a flower, as
+/// tall as the share of that day's rituals you kept, and a day you kept them
+/// all blooms. The owl watches from behind the hill.
 struct RitualGarden: View {
     let routines: [Routine]
     let done: Int
     let total: Int
+    var actions: [PosterAction] = []
 
     @State private var grown = false
     @State private var cheers = 0
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    static let height: CGFloat = 222
+    static let height: CGFloat = 324
+    /// The hill the flowers stand on, above the sheet.
+    private static let hill: CGFloat = 42
 
     private var headline: String {
-        if total == 0 { return String(localized: "A rest day") }
-        if done == total { return String(localized: "In full bloom") }
-        return done == 0 ? String(localized: "Ready to grow") : String(localized: "\(total - done) left to grow")
+        if routines.isEmpty { return String(localized: "Plant one.") }
+        if total == 0 { return String(localized: "Rest day.") }
+        if done == total { return String(localized: "Full bloom.") }
+        return done == 0 ? String(localized: "Let's grow.") : String(localized: "\(total - done) left.")
+    }
+
+    private func detail(blooms: Int, streak: Int) -> String {
+        if routines.isEmpty { return String(localized: "Little things, every day") }
+        var parts: [String] = []
+        if total > 0 { parts.append(String(localized: "\(done) of \(total) today")) }
+        if streak > 1 { parts.append(String(localized: "\(streak)-day streak")) }
+        if parts.count < 2, blooms > 0 {
+            parts.append(blooms == 1 ? String(localized: "1 day in bloom") : String(localized: "\(blooms) days in bloom"))
+        }
+        return parts.isEmpty ? String(localized: "Nothing scheduled today") : parts.joined(separator: " · ")
     }
 
     var body: some View {
-        let harmony = World.garden(dark: scheme == .dark)
         let plots = GardenPlot.week(of: routines)
         let blooms = plots.filter { ($0.share ?? 0) >= 1 }.count
         let streak = routines.map(\.streak).max() ?? 0
 
-        GeometryReader { geo in
-            let w = geo.size.width
-            ZStack(alignment: .topLeading) {
-                harmony.bg
-                Canvas { context, size in
-                    context.cloud(CGPoint(x: size.width * 0.91, y: 52), scale: 0.7, harmony.soft)
-                    context.hills(size, harmony, lift: 22)
-                }
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-
-                SceneOwl(size: 54, happy: total > 0 && done == total, celebrate: cheers)
-                    .overlay { SparkleBurst(trigger: cheers, radius: CGSize(width: 110, height: 80)) }
-                    .position(x: w * 0.8, y: 104)
-                    .accessibilityHidden(true)
-
-                SceneTitle(caps: String(localized: "This week's garden"), headline: headline, harmony: harmony) {
-                    HStack(spacing: 8) {
-                        Text(blooms == 1 ? String(localized: "1 day in bloom") : String(localized: "\(blooms) days in bloom"))
-                            .lineLimit(1)
-                            .contentTransition(.numericText())
-                        if streak > 1 { StreakSticker(streak: streak) }
-                    }
-                }
-                .padding(.leading, 20)
-                .padding(.trailing, 100)
-                .padding(.top, 18)
-
-                ForEach(Array(plots.enumerated()), id: \.element.id) { index, plot in
-                    column(plot, index: index, harmony: harmony)
-                        .frame(width: World.columnWidth(w))
-                        .position(x: World.column(index, width: w), y: Self.height - 58)
-                }
+        Poster(harmony: World.rituals, caption: String(localized: "Rituals"), headline: [headline],
+               detail: detail(blooms: blooms, streak: streak), height: Self.height, actions: actions) { size in
+            let edge: CGFloat = size.height - Radius.sheet
+            let ground: CGFloat = edge - Self.hill
+            SceneOwl(size: 118, happy: total > 0 && done == total, celebrate: cheers)
+                .overlay { SparkleBurst(trigger: cheers, radius: CGSize(width: 130, height: 100)) }
+                .position(x: size.width * 0.8, y: ground - 36)
+            Canvas { context, size in
+                var hill = Path()
+                hill.move(to: CGPoint(x: 0, y: ground + 4))
+                hill.addQuadCurve(to: CGPoint(x: size.width, y: ground + 4), control: CGPoint(x: size.width / 2, y: ground - 14))
+                hill.addLine(to: CGPoint(x: size.width, y: size.height))
+                hill.addLine(to: CGPoint(x: 0, y: size.height))
+                hill.closeSubpath()
+                context.fill(hill, with: .color(World.leaf))
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            ForEach(Array(plots.enumerated()), id: \.element.id) { index, plot in
+                column(plot, index: index)
+                    .position(x: World.column(index, width: size.width), y: edge - 72)
             }
         }
-        .sceneCard(height: Self.height)
         .onAppear { grown = true }
         .onChange(of: done) { old, new in
             // Today's screen plays the haptics; here the owl just cheers.
@@ -69,20 +70,20 @@ struct RitualGarden: View {
         }
     }
 
-    private func column(_ plot: GardenPlot, index: Int, harmony: Harmony) -> some View {
+    private func column(_ plot: GardenPlot, index: Int) -> some View {
         let growth: Double = grown || reduceMotion ? plot.growth : 0
-        return VStack(spacing: 5) {
-            GardenPlant(growth: growth, petal: GardenPlant.petals[index % GardenPlant.petals.count],
-                        soil: harmony.top, isAhead: plot.isAhead)
-                .frame(width: 48, height: 74)
+        return VStack(spacing: 4) {
+            GardenPlant(growth: growth, petal: GardenPlant.petals[index % GardenPlant.petals.count], isAhead: plot.isAhead)
+                .frame(width: 60, height: 110)
                 .animation(reduceMotion ? nil : .spring(response: 0.7, dampingFraction: 0.7).delay(Double(index) * 0.05),
                            value: growth)
             Text(plot.day.formatted(.dateTime.weekday(.narrow)))
-                .font(.allo(size: 12, weight: .heavy, relativeTo: .caption2))
-                .foregroundStyle(plot.isToday ? StickerTone.indigo.deep : harmony.mute)
-                .frame(width: 24, height: 24)
-                .background(plot.isToday ? StickerTone.indigo.fill : Color.clear, in: .circle)
+                .font(.allo(size: 14, weight: .heavy, relativeTo: .caption))
+                .foregroundStyle(plot.isToday ? Color.navy : Color.white)
+                .frame(width: 26, height: 26)
+                .background(plot.isToday ? Color.white : Color.clear, in: .circle)
         }
+        .allowsHitTesting(false)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(plot.day.formatted(.dateTime.weekday(.wide)))
         .accessibilityValue(plot.spoken)
@@ -129,11 +130,11 @@ struct GardenPlot: Identifiable {
 struct GardenPlant: View, Animatable {
     var growth: Double
     let petal: Color
-    let soil: Color
     var isAhead = false
 
-    static let petals: [Color] = [StickerTone.pink.fill, StickerTone.yellow.fill, .white, StickerTone.orange.fill,
-                                  StickerTone.lilac.lip, StickerTone.cyan.fill, StickerTone.pink.fill]
+    /// No yellow at the end of the week, where the owl stands behind.
+    static let petals: [Color] = [StickerTone.pink.fill, .white, StickerTone.orange.fill, StickerTone.yellow.fill,
+                                  StickerTone.lilac.fill, .white, StickerTone.pink.fill]
 
     var animatableData: Double {
         get { growth }
@@ -142,49 +143,47 @@ struct GardenPlant: View, Animatable {
 
     var body: some View {
         Canvas { context, size in
-            Self.draw(in: context, size: size, growth: growth, petal: petal, soil: soil, isAhead: isAhead)
+            Self.draw(in: context, size: size, growth: growth, petal: petal, isAhead: isAhead)
         }
     }
 
-    static func draw(in context: GraphicsContext, size: CGSize, growth: Double, petal: Color, soil: Color, isAhead: Bool) {
+    static func draw(in context: GraphicsContext, size: CGSize, growth: Double, petal: Color, isAhead: Bool) {
         let g = CGFloat(max(growth, 0))
-        let base = CGPoint(x: size.width / 2, y: size.height - 5)
-        let mound = CGRect(x: base.x - 13, y: base.y - 4, width: 26, height: 9)
-        context.fill(Path(ellipseIn: mound), with: .color(soil.opacity(isAhead ? 0.5 : 1)))
+        let base = CGPoint(x: size.width / 2, y: size.height - 2)
         guard g > 0.01 else {
-            if !isAhead { context.disc(CGPoint(x: base.x, y: base.y - 3), 2.5, World.leafDeep) }
+            context.disc(CGPoint(x: base.x, y: base.y - 3), 3.5, isAhead ? World.leafDeep : .white)
             return
         }
 
-        let tall = 46 * min(g, 1.08)
-        let lean = 3 * g
+        let tall = 72 * min(g, 1.06)
+        let lean = 4 * g
         let head = CGPoint(x: base.x + lean, y: base.y - tall)
         var stem = Path()
         stem.move(to: base)
         stem.addQuadCurve(to: head, control: CGPoint(x: base.x - lean, y: base.y - tall * 0.5))
-        context.stroke(stem, with: .color(World.leafDeep), style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
+        context.stroke(stem, with: .color(World.leafDeep), style: StrokeStyle(lineWidth: 6, lineCap: .round))
 
-        let leaf = 7 + 10 * min(g, 1)
-        let joint = CGPoint(x: base.x - lean * 0.4, y: base.y - tall * 0.34)
-        context.leaf(joint, length: leaf, angle: -0.55, World.leaf)
-        context.leaf(joint, length: leaf, angle: -.pi + 0.55, World.leaf)
+        let leaf = 11 + 13 * min(g, 1)
+        let joint = CGPoint(x: base.x - lean * 0.4, y: base.y - tall * 0.3)
+        context.leaf(joint, length: leaf, angle: -0.6, World.leafDeep)
+        context.leaf(joint, length: leaf, angle: -.pi + 0.6, World.leafDeep)
 
         // The bud swells first; the petals open only at the end.
         let open = min(max((g - 0.7) / 0.3, 0), 1.1)
-        let bud = min(max((g - 0.35) / 0.3, 0), 1) * 6.5
+        let bud = min(max((g - 0.35) / 0.3, 0), 1) * 9
         if open > 0 {
             for index in 0..<6 {
                 let angle = Double(index) / 6 * 2 * .pi - .pi / 2
-                let reach = 9 * open
+                let reach = 13.5 * open
                 context.disc(CGPoint(x: head.x + CGFloat(cos(angle)) * reach, y: head.y + CGFloat(sin(angle)) * reach),
-                             6.6 * open, petal)
+                             9.5 * open, petal)
             }
         }
-        if bud > 2 {
-            context.disc(head, bud, open > 0 ? StickerTone.yellow.lip : petal)
+        if bud > 3 {
+            context.disc(head, bud, open > 0 ? .navy : petal)
         } else {
-            context.leaf(head, length: 9, angle: -1.9, World.leaf)
-            context.leaf(head, length: 9, angle: -1.1, World.leaf)
+            context.leaf(head, length: 13, angle: -1.95, World.leafDeep)
+            context.leaf(head, length: 13, angle: -1.1, World.leafDeep)
         }
     }
 }

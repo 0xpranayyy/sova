@@ -21,7 +21,6 @@ struct InsightsView: View {
 
     static let weeks = 17
     static let mintInk = Color.positive
-    static let mintWash = Color(light: 0xC9FAE6, dark: 0x10332B)
 
     var body: some View {
         let index = ActivityIndex(tasks: tasks, routines: routines, days: max(Self.weeks * 7, 180))
@@ -34,10 +33,10 @@ struct InsightsView: View {
 
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    ScreenTitle(title: String(localized: "Insights"), subtitle: range.subtitle) { EmptyView() }
-                        .padding(.top, 4)
-
+                WeekConstellation(kept: current, delta: delta, canCompare: canCompare, hasHistory: hasHistory,
+                                  rangeName: range.short, days: index.lastSeven,
+                                  owlHappy: current >= 0.5 || owlTaps > 0, secret: secret, onOwl: pokeOwl)
+                VStack(alignment: .leading, spacing: 16) {
                     if WeeklyReview.isReviewTime, reviewHiddenWeek != WeeklyReview.weekKey {
                         let review = WeeklyReview(tasks: tasks, routines: routines, goals: goals.filter { !$0.isArchived })
                         if review.hasAnything {
@@ -51,10 +50,6 @@ struct InsightsView: View {
                     }
 
                     RangePicker(selection: $range)
-
-                    WeekConstellation(kept: current, delta: delta, canCompare: canCompare, hasHistory: hasHistory,
-                                      rangeName: range.short, days: index.lastSeven,
-                                      owlHappy: current >= 0.5 || owlTaps > 0, secret: secret, onOwl: pokeOwl)
 
                     HStack(spacing: 8) {
                         StatSticker(label: String(localized: "Tasks"), value: "\(index.tasks(inLast: range.days))", tone: .pink)
@@ -75,7 +70,7 @@ struct InsightsView: View {
 
                     if !routines.isEmpty {
                         VStack(alignment: .leading, spacing: 14) {
-                            MonoCaps(String(localized: "Most consistent · \(range.short)"))
+                            SectionCaps(title: String(localized: "Most consistent"), count: range.short)
                             let ranked = routines.map { ($0, $0.consistency(days: range.days)) }
                                 .sorted { $0.1 > $1.1 }
                                 .prefix(5)
@@ -100,12 +95,12 @@ struct InsightsView: View {
                 }
                 .readableColumn()
                 .padding(.horizontal, 16)
-                .padding(.top, 8)
+                .padding(.top, 6)
                 .padding(.bottom, 100)
                 .animation(.spring(response: 0.5, dampingFraction: 0.85), value: range)
             }
             .scrollIndicators(.hidden)
-            .background { CanvasBackground() }
+            .posterPage(World.insights.bg)
             .toolbarVisibility(.hidden, for: .navigationBar)
             .onAppear {
                 BadgeBook.markSeen()
@@ -195,7 +190,7 @@ struct InsightsView: View {
         }()
         return VStack(alignment: .leading, spacing: 12) {
             HStack {
-                MonoCaps(String(localized: "Every day, \(Self.weeks) weeks"), color: Self.mintInk)
+                SectionCaps(title: String(localized: "Every day"))
                 Spacer()
                 HStack(spacing: 3) {
                     Text(String(localized: "Less")).font(.allo(.caption2, .bold))
@@ -253,7 +248,7 @@ struct InsightsView: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Self.mintWash, in: .rect(cornerRadius: 30, style: .continuous))
+        .background(Color.surface, in: .rect(cornerRadius: 30, style: .continuous))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(String(localized: "Activity over the last \(Self.weeks) weeks"))
         .accessibilityValue(caption)
@@ -261,10 +256,10 @@ struct InsightsView: View {
 
     static func greenScale(_ level: Double) -> Color {
         switch level {
-        case ..<0.3: Color(hex: 0xB8F7DC)
-        case ..<0.55: Color(hex: 0x7EF0C2)
-        case ..<0.8: Color(hex: 0x4DF2B0)
-        default: Color(hex: 0x12C985)
+        case ..<0.3: Color(hex: 0xBDEBD2)
+        case ..<0.55: Color(hex: 0x7FDCAB)
+        case ..<0.8: Color(hex: 0x34C77F)
+        default: Color(hex: 0x12804F)
         }
     }
 
@@ -428,7 +423,6 @@ private struct RangePicker: View {
         }
         .padding(4)
         .background(Color.surface, in: .capsule)
-        .overlay(Capsule().strokeBorder(Color.hairline, lineWidth: 1.5))
         .sovaFeedback(.selection, trigger: selection)
     }
 }
@@ -475,20 +469,19 @@ private struct ConsistencyRow: View {
     }
 }
 
-/// One number on a soft card in its color.
+/// One big number on a solid block.
 private struct StatSticker: View {
     let label: String
     let value: String
     let tone: StickerTone
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        let harmony = Harmony.tone(tone, dark: scheme == .dark)
+        let harmony = Harmony.tone(tone)
         VStack(alignment: .leading, spacing: 2) {
-            MonoCaps(label, color: harmony.mute, size: 10)
+            MonoCaps(label, color: harmony.ink, size: 12)
             Text(value)
-                .font(.hero(30, weight: .heavy))
-                .tracking(-1.2)
+                .font(.hero(38, weight: .heavy))
+                .tracking(-1.8)
                 .foregroundStyle(harmony.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
@@ -513,7 +506,6 @@ private struct FactChip: View {
             .padding(.horizontal, 16)
             .frame(height: 44)
             .background(Color.surface, in: .capsule)
-            .overlay(Capsule().strokeBorder(Color.hairline, lineWidth: 1.5))
     }
 }
 

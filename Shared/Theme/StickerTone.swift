@@ -1,72 +1,59 @@
 import SwiftUI
 
-/// Tonal sticker colors: a saturated fill, with text and outline in a deep
-/// shade of the same hue. Borrowed in spirit from the Allo type specimen.
+/// The poster colors: one flat saturated fill each, navy text on all of
+/// them, and a deeper shade for whatever stands behind.
 enum StickerTone: String, CaseIterable {
     case yellow, mint, lilac, pink, orange, cyan, lime, indigo
 
     var fill: Color {
         switch self {
-        case .yellow: Color(hex: 0xFFE94D)
-        case .mint: Color(hex: 0x4DF2B0)
-        case .lilac: Color(hex: 0xD9CEFF)
-        case .pink: Color(hex: 0xFF5C93)
-        case .orange: Color(hex: 0xFFA03A)
-        case .cyan: Color(hex: 0x3DCBFF)
-        case .lime: Color(hex: 0xC2F53A)
-        case .indigo: Color(light: 0x2B1677, dark: 0x3B26A6)
+        case .yellow: Color(hex: 0xFFD23F)
+        case .mint: Color(hex: 0x34C77F)
+        case .lilac: Color(hex: 0xA5A3FF)
+        case .pink: Color(hex: 0xFFB1D0)
+        case .orange: Color(hex: 0xFF6B4A)
+        case .cyan: Color(hex: 0x4DB3FF)
+        case .lime: Color(hex: 0xB9E34F)
+        case .indigo: Color(light: 0x0A1C38, dark: 0x2F62D9)
         }
     }
 
-    /// Text and glyphs on the fill.
-    var deep: Color {
-        switch self {
-        case .yellow: Color(hex: 0x5E4A00)
-        case .mint: Color(hex: 0x0B5A3C)
-        case .lilac: Color(hex: 0x4423B8)
-        case .pink: Color(hex: 0x5E0A26)
-        case .orange: Color(hex: 0x6B3400)
-        case .cyan: Color(hex: 0x063F73)
-        case .lime: Color(hex: 0x2F5A00)
-        case .indigo: Color(hex: 0xFFE94D)
-        }
-    }
+    /// Text and glyphs on the fill: navy on every bright color.
+    var deep: Color { self == .indigo ? .white : .navy }
 
-    /// Text and glyphs in this tone straight on the page or a card: the deep
-    /// shade by day, the bright one after dark, where deep would vanish.
+    /// Text and glyphs straight on the page or a card: navy by day, the
+    /// bright color after dark.
     var onPage: Color {
         switch self {
-        case .yellow: Color(light: 0x5E4A00, dark: 0xFFE94D)
-        case .mint: Color(light: 0x0B5A3C, dark: 0x4DF2B0)
-        case .lilac: Color(light: 0x4423B8, dark: 0xD9CEFF)
-        case .pink: Color(light: 0x5E0A26, dark: 0xFF86AF)
-        case .orange: Color(light: 0x6B3400, dark: 0xFFA03A)
-        case .cyan: Color(light: 0x063F73, dark: 0x3DCBFF)
-        case .lime: Color(light: 0x2F5A00, dark: 0xC2F53A)
-        case .indigo: Color(light: 0x2B1677, dark: 0xB9AEF0)
+        case .yellow: Color(light: 0x0A1C38, dark: 0xFFD23F)
+        case .mint: Color(light: 0x0A1C38, dark: 0x34C77F)
+        case .lilac: Color(light: 0x0A1C38, dark: 0xA5A3FF)
+        case .pink: Color(light: 0x0A1C38, dark: 0xFFB1D0)
+        case .orange: Color(light: 0x0A1C38, dark: 0xFF8A6E)
+        case .cyan: Color(light: 0x0A1C38, dark: 0x4DB3FF)
+        case .lime: Color(light: 0x0A1C38, dark: 0xB9E34F)
+        case .indigo: Color(light: 0x0A1C38, dark: 0xF3F8FF)
         }
     }
 
-    /// A soft shadow in a deeper shade of the tone.
-    var shadow: Color {
-        self == .indigo ? Color(hex: 0x120840).opacity(0.35) : deep.opacity(0.22)
-    }
+    /// Kept for floating things that really do float; flat cards have none.
+    var shadow: Color { Color.navy.opacity(0.16) }
 
-    /// The darker edge a chunky button sits on.
+    /// The deeper shade that stands behind the fill.
     var lip: Color {
         switch self {
-        case .yellow: Color(hex: 0xE3C620)
-        case .mint: Color(hex: 0x25C98C)
-        case .lilac: Color(hex: 0xB3A2F2)
-        case .pink: Color(hex: 0xE03D76)
-        case .orange: Color(hex: 0xE07F17)
-        case .cyan: Color(hex: 0x16A6DB)
-        case .lime: Color(hex: 0x9CD11A)
-        case .indigo: Color(hex: 0x1A0B4F)
+        case .yellow: Color(hex: 0xE29A00)
+        case .mint: Color(hex: 0x12804F)
+        case .lilac: Color(hex: 0x5456DA)
+        case .pink: Color(hex: 0xEC6BA3)
+        case .orange: Color(hex: 0xC93A1E)
+        case .cyan: Color(hex: 0x186FD6)
+        case .lime: Color(hex: 0x6FA512)
+        case .indigo: Color(hex: 0x1E4FA8)
         }
     }
 
-    var border: Color { self == .indigo ? Color(light: 0x1A0B4F, dark: 0x5A45C8) : deep }
+    var border: Color { deep }
 
     /// A stable tone for an item's stored accent.
     init(_ accent: Accent) {

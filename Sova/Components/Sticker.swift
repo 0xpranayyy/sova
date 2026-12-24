@@ -12,9 +12,7 @@ struct Sticker: View {
         VStack(alignment: .leading, spacing: 2) {
             if let caption {
                 Text(caption)
-                    .font(.allo(size: 10, weight: .bold, relativeTo: .caption2))
-                    .tracking(1.2)
-                    .textCase(.uppercase)
+                    .font(.allo(size: 12, weight: .semibold, relativeTo: .caption2))
                     .opacity(0.8)
             }
             Text(text)
@@ -27,8 +25,6 @@ struct Sticker: View {
         .padding(.horizontal, size * 0.75)
         .padding(.vertical, size * 0.45)
         .background(tone.fill, in: .rect(cornerRadius: 14, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(tone.border, lineWidth: 2.5))
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(tone.border.opacity(0.14)).offset(x: 3, y: 4))
         .rotationEffect(.degrees(tilt))
     }
 }
@@ -46,7 +42,6 @@ struct StickerIcon: View {
             .foregroundStyle(tone.deep)
             .frame(width: size, height: size)
             .background(tone.fill, in: .rect(cornerRadius: size * 0.33, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: size * 0.33, style: .continuous).strokeBorder(tone.border, lineWidth: 2))
             .rotationEffect(.degrees(tilt))
             .accessibilityHidden(true)
     }
@@ -64,16 +59,12 @@ struct Starburst: View {
         ZStack {
             StarburstShape(points: 16)
                 .fill(tone.fill)
-            StarburstShape(points: 16)
-                .stroke(tone.border, style: StrokeStyle(lineWidth: 2.5, lineJoin: .round))
             VStack(spacing: 0) {
                 Text(value)
                     .font(.allo(size: size * 0.3, weight: .heavy, relativeTo: .title))
                     .tracking(-1)
                 Text(caption)
                     .font(.allo(size: size * 0.095, weight: .bold, relativeTo: .caption2))
-                    .tracking(1)
-                    .textCase(.uppercase)
             }
             .foregroundStyle(tone.deep)
         }
@@ -114,8 +105,6 @@ struct StickerChip: View {
             .padding(.horizontal, 7)
             .padding(.vertical, 3)
             .background(tone.fill, in: .rect(cornerRadius: 8, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(tone.border, lineWidth: 1.5))
-            .rotationEffect(.degrees(-4))
     }
 }
 

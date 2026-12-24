@@ -48,7 +48,7 @@ struct PlusDetails: View {
                     .background(tone.fill, in: .circle)
                 if !last {
                     Capsule()
-                        .fill(LinearGradient(colors: [tone.fill, Color.well], startPoint: .top, endPoint: .bottom))
+                        .fill(tone.fill)
                         .frame(width: 4, height: 18)
                         .padding(.vertical, 3)
                 }
@@ -108,7 +108,7 @@ struct PlusDetails: View {
                     .frame(width: 54)
                 Text(plus)
                     .font(.allo(size: 16, weight: .heavy).monospacedDigit())
-                    .foregroundStyle(StickerTone.indigo.fill)
+                    .foregroundStyle(Color.ink)
                     .frame(width: 54)
             }
             .padding(.vertical, 8)

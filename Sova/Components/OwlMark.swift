@@ -18,13 +18,13 @@ struct OwlMark: View {
     var look: CGSize = .zero
     var happy = false
     var blinks = true
-    /// Indigo with yellow eyes by day; a glowing yellow night owl after dark.
-    var bodyColor: Color = Color(light: 0x2B1677, dark: 0xFFE94D)
-    var eyeColor: Color = Color(light: 0xFFE94D, dark: 0x2B1677)
+    /// Yellow with indigo eyes, as in the logo, in both modes.
+    var bodyColor: Color = .owlBody
+    var eyeColor: Color = .owlEye
     var pupilColor: Color? = nil
-    var bellyColor: Color? = nil
-    var beakColor: Color = StickerTone.orange.fill
-    var cheekColor: Color = StickerTone.pink.fill
+    var bellyColor: Color? = .owlBelly
+    var beakColor: Color = Color(hex: 0xFFA03A)
+    var cheekColor: Color = Color(hex: 0xFF5C93)
     /// Change this to make the owl hop and flap (a celebration).
     var celebrate: Int = 0
     /// Whether tapping the owl gets a reaction. Off for tiny owls.
@@ -285,8 +285,8 @@ struct Sparkle: Shape {
 #Preview {
     HStack(spacing: 30) {
         OwlMark(size: 100)
-        OwlMark(size: 100, happy: true, bodyColor: StickerTone.yellow.fill,
-                eyeColor: StickerTone.indigo.fill, pupilColor: StickerTone.yellow.fill)
+        OwlMark(size: 100, happy: true, bodyColor: Color.owlBody,
+                eyeColor: Color.owlEye, pupilColor: Color.owlBody)
     }
     .padding(40)
 }

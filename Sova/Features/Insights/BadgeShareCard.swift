@@ -258,8 +258,8 @@ private struct SovaTile: View {
     let size: CGFloat
 
     var body: some View {
-        OwlMark(size: size * 0.62, blinks: false, bodyColor: StickerTone.yellow.fill, eyeColor: StickerTone.indigo.fill,
-                pupilColor: StickerTone.yellow.fill, bellyColor: Color.owlBelly, reactsToTap: false)
+        OwlMark(size: size * 0.62, blinks: false, bodyColor: Color.owlBody, eyeColor: Color.owlEye,
+                pupilColor: Color.owlBody, bellyColor: Color.owlBelly, reactsToTap: false)
             .frame(width: size, height: size)
             .background(Color(hex: 0x2B1677), in: .rect(cornerRadius: size * 0.23, style: .continuous))
     }

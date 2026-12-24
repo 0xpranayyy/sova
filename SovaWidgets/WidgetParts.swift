@@ -27,62 +27,32 @@ struct WidgetCaps: View {
     }
 
     var body: some View {
-        Text(text.uppercased())
-            .font(.allo(size: size, weight: .heavy))
-            .tracking(size * 0.13)
+        Text(text)
+            .font(.allo(size: size + 1.5, weight: .semibold))
             .foregroundStyle(color)
             .lineLimit(1)
             .widgetAccentable()
     }
 }
 
-/// The night-indigo stage behind the owl, with a soft light from the top.
+/// The deep blue behind the owl.
 struct StageBackground: View {
-    var body: some View {
-        ZStack {
-            StickerTone.indigo.fill
-            RadialGradient(colors: [Color.white.opacity(0.16), .clear],
-                           center: UnitPoint(x: 0.18, y: -0.1), startRadius: 0, endRadius: 260)
-            RadialGradient(colors: [Color(hex: 0x120840).opacity(0.55), .clear],
-                           center: UnitPoint(x: 0.9, y: 1.15), startRadius: 0, endRadius: 220)
-            RadialGradient(colors: [StickerTone.pink.fill.opacity(0.16), .clear],
-                           center: UnitPoint(x: 1.05, y: 0.15), startRadius: 0, endRadius: 140)
-            RadialGradient(colors: [StickerTone.mint.fill.opacity(0.10), .clear],
-                           center: UnitPoint(x: -0.05, y: 0.95), startRadius: 0, endRadius: 150)
-        }
-    }
+    var body: some View { Harmony.night.bg }
 }
 
-/// Warm paper with soft sticker-colored glows, like the app's pages.
+/// The app's page color.
 struct PaperBackground: View {
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        let dark = scheme == .dark
-        ZStack {
-            Color.canvas
-            RadialGradient(colors: [StickerTone.yellow.fill.opacity(dark ? 0.10 : 0.24), .clear],
-                           center: UnitPoint(x: 1.0, y: -0.05), startRadius: 0, endRadius: 220)
-            RadialGradient(colors: [StickerTone.lilac.fill.opacity(dark ? 0.16 : 0.30), .clear],
-                           center: UnitPoint(x: -0.1, y: 0.75), startRadius: 0, endRadius: 240)
-        }
-    }
+    var body: some View { Color.canvas }
 }
 
-/// A sticker's finish: its color, a soft shadow in a deeper shade, a sheen
-/// from the top and a bright top edge.
+/// A sticker's finish: its flat color.
 struct StickerFinish<S: InsettableShape>: View {
     let shape: S
     let tone: StickerTone
     var shadow: CGFloat = 6
 
     var body: some View {
-        ZStack {
-            shape.fill(tone.fill.shadow(.drop(color: tone.shadow, radius: shadow, y: shadow * 0.5)))
-            shape.fill(LinearGradient(colors: [Color.white.opacity(0.26), .clear], startPoint: .top, endPoint: .center))
-            shape.strokeBorder(LinearGradient(colors: [Color.white.opacity(0.6), .clear],
-                                              startPoint: .top, endPoint: .center), lineWidth: 1)
-        }
+        shape.fill(tone.fill)
     }
 }
 

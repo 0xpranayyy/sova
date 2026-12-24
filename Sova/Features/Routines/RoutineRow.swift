@@ -33,7 +33,6 @@ struct RoutineRow: View {
                     .padding(.horizontal, 7)
                     .padding(.vertical, 3)
                     .background(ink.opacity(0.12), in: .capsule)
-                    .rotationEffect(.degrees(-4))
                     .accessibilityLabel(String(localized: "\(routine.streak) day streak"))
             } else if !done && routine.isSlipping {
                 SlippingTag(ink: ink)
@@ -70,13 +69,12 @@ struct RoutineRow: View {
     private func icon(tone: StickerTone, ink: Color, done: Bool) -> some View {
         let symbolColor: Color = done ? ink : (tone == .indigo ? Color.white : tone.deep)
         let fill: AnyShapeStyle = done ? AnyShapeStyle(Color.white.opacity(0.3))
-                                       : AnyShapeStyle(tone.fill.shadow(.drop(color: tone.shadow, radius: 5, y: 3)))
+                                       : AnyShapeStyle(tone.fill)
         return Image(systemName: routine.symbol)
             .font(.system(size: 22, weight: .semibold))
             .foregroundStyle(symbolColor)
             .frame(width: 48, height: 48)
             .background(fill, in: .rect(cornerRadius: 16, style: .continuous))
-            .rotationEffect(.degrees(-6))
     }
 
     private func row(tone: StickerTone, ink: Color, done: Bool, scheduled: Bool) -> some View {
@@ -87,9 +85,7 @@ struct RoutineRow: View {
                 HStack(spacing: 8) {
                     WeekTrack(routine: routine, color: ink)
                     Text(scheduleText)
-                        .font(.allo(size: 10.5, weight: .heavy, relativeTo: .caption2))
-                        .tracking(1.2)
-                        .textCase(.uppercase)
+                        .font(.allo(size: 13, weight: .semibold, relativeTo: .caption))
                         .opacity(0.7)
                         .lineLimit(1)
                 }
@@ -120,11 +116,9 @@ struct RoutineRow: View {
     private func background(tone: StickerTone, done: Bool) -> some View {
         let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
         if done {
-            shape.fill(tone.fill.shadow(.drop(color: tone.shadow, radius: 12, y: 7)))
+            shape.fill(tone.fill)
         } else {
             shape.fill(Color.surface)
-            shape.fill(tone.fill.opacity(0.24))
-            shape.strokeBorder(tone.fill.opacity(0.65), lineWidth: 1.5)
         }
     }
 
@@ -227,7 +221,6 @@ struct SlippingTag: View {
             .padding(.horizontal, 7)
             .padding(.vertical, 3)
             .background(ink.opacity(0.12), in: .capsule)
-            .rotationEffect(.degrees(3))
             .accessibilityLabel(String(localized: "Slipping: missed 2 of the last 3 days"))
     }
 }

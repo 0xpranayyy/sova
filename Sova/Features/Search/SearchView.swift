@@ -165,7 +165,6 @@ struct SearchView: View {
             }
             .padding(12)
             .background(Color.surface, in: .rect(cornerRadius: 22, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.hairline, lineWidth: 1.5))
         }
         .buttonStyle(.pressable)
     }

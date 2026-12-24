@@ -513,11 +513,6 @@ struct TaskEditor: View {
                     .foregroundStyle(on ? sticker.deep : Color.inkSecondary)
                     .frame(maxWidth: .infinity, minHeight: 64)
                     .background(on ? sticker.fill : Color.well, in: .rect(cornerRadius: 18, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .strokeBorder(sticker.deep.opacity(on ? 0.9 : 0), lineWidth: 2)
-                    }
-                    .rotationEffect(.degrees(on ? -2 : 0))
                 }
                 .buttonStyle(.pressable)
                 .accessibilityAddTraits(on ? .isSelected : [])
@@ -575,7 +570,7 @@ struct TaskEditor: View {
                         if !priority.marks.isEmpty {
                             Text(priority.marks)
                                 .font(.allo(size: 22, weight: .heavy))
-                                .foregroundStyle(tone == .pink ? Color.ember : StickerTone.pink.deep)
+                                .foregroundStyle(ink)
                                 .transition(.scale.combined(with: .opacity))
                         }
                         Text(trimmedTitle.isEmpty ? String(localized: "Your task") : (parsed?.title ?? trimmedTitle))
@@ -606,7 +601,6 @@ struct TaskEditor: View {
         }
         .foregroundStyle(ink)
         .block(tone, cornerRadius: 30)
-        .rotationEffect(.degrees(-1.5))
         .phaseAnimator(reduceMotion ? [0] : [0, 1], trigger: wiggle) { view, phase in
             view.rotationEffect(.degrees(phase == 1 ? 2.5 : 0)).scaleEffect(phase == 1 ? 1.03 : 1)
         } animation: { _ in .open(0.28) }

@@ -1,54 +1,59 @@
 import SwiftUI
 
-/// A small palette of one hue: a soft solid, the tints that sit on it, and
-/// text tinted from the same color, so everything on a card blends instead
-/// of shouting. Used for Today's time-of-day hero.
+/// The colors of one poster or solid card: a flat background, a deeper and
+/// a lighter block to build pictures from, and the text that reads on it.
 struct Harmony: Equatable {
     var bg: Color
-    /// A step deeper: the far hill.
+    /// The deeper block: hills, folder backs, the far side of things.
     var top: Color
-    /// A step lighter: the near hill and chips.
+    /// The lighter block.
     var pill: Color
+    /// Chips and rows that sit on it.
     var soft: Color
     /// Main text.
     var ink: Color
     /// Secondary text.
     var mute: Color
-    /// Progress and the name's period.
+    /// The one highlight.
     var accent: Color
-    /// Whether the card is dark (pale text on it).
+    /// Whether the text is white.
     var isDark: Bool
 
-    /// Builds a light harmony from a hue (0…1): a soft pastel with plum-ish
-    /// text of the same hue and Sova indigo for the accent.
-    static func light(hue: Double, saturation: Double, lightness: Double) -> Harmony {
-        Harmony(bg: .hsl(hue, saturation, lightness),
-                top: .hsl(hue, saturation - 0.08, lightness - 0.07),
-                pill: .hsl(hue, saturation, min(lightness + 0.07, 0.97)),
-                soft: .hsl(hue, saturation, min(lightness + 0.11, 0.98)),
-                ink: .hsl(hue, 0.40, 0.27),
-                mute: .hsl(hue, 0.24, 0.42),
-                accent: StickerTone.indigo.fill,
-                isDark: false)
+    /// Navy text on a bright color. The same in light and dark mode.
+    static func bright(_ bg: UInt32, deeper: UInt32, lighter: UInt32) -> Harmony {
+        Harmony(bg: Color(hex: bg), top: Color(hex: deeper), pill: Color(hex: lighter), soft: .white,
+                ink: .navy, mute: Color.navy.opacity(0.75), accent: .navy, isDark: false)
     }
 
-    /// A deep harmony: a calm deep color with pale text of the same hue and
-    /// yellow accents. Dusk, and every part of the day in dark mode.
-    static func deep(hue: Double, saturation: Double, lightness: Double) -> Harmony {
-        Harmony(bg: .hsl(hue, saturation, lightness),
-                top: .hsl(hue, saturation + 0.02, lightness - 0.06),
-                pill: .hsl(hue, saturation - 0.04, lightness + 0.08),
-                soft: .hsl(hue, saturation - 0.04, lightness + 0.13),
-                ink: .hsl(hue, 0.55, 0.95),
-                mute: .hsl(hue, 0.30, 0.80),
-                accent: StickerTone.yellow.fill,
-                isDark: true)
+    /// White text on a deep color, with yellow for the highlight.
+    static func bold(_ bg: UInt32, deeper: UInt32, lighter: UInt32) -> Harmony {
+        Harmony(bg: Color(hex: bg), top: Color(hex: deeper), pill: Color(hex: lighter), soft: Color(hex: lighter),
+                ink: .white, mute: Color.white.opacity(0.82), accent: StickerTone.yellow.fill, isDark: true)
     }
 
-    /// Night is the app icon: Sova indigo, white text and yellow accents.
-    static let night = Harmony(bg: Color(hex: 0x2B1677), top: Color(hex: 0x22105F), pill: Color(hex: 0x3A2595),
-                               soft: Color(hex: 0x4A35A8), ink: .white, mute: Color(hex: 0xB9AEF0),
-                               accent: StickerTone.yellow.fill, isDark: true)
+    static let sky = bright(0x4DB3FF, deeper: 0x186FD6, lighter: 0x8FD0FF)
+    static let coral = bright(0xFF6B4A, deeper: 0xC93A1E, lighter: 0xFF9A7D)
+    static let green = bright(0x34C77F, deeper: 0x12804F, lighter: 0x7FE0AF)
+    static let pink = bright(0xFFB1D0, deeper: 0xEC6BA3, lighter: 0xFFD3E4)
+    static let yellow = bright(0xFFD23F, deeper: 0xE29A00, lighter: 0xFFE699)
+    static let lilac = bright(0xA5A3FF, deeper: 0x5456DA, lighter: 0xCFCEFF)
+    static let lime = bright(0xB9E34F, deeper: 0x6FA512, lighter: 0xDDF3A4)
+    static let violet = bold(0x5456DA, deeper: 0x3B3DB4, lighter: 0x7577EE)
+    static let night = bold(0x1E4FA8, deeper: 0x163D86, lighter: 0x3A6FD0)
+
+    /// A solid card in a sticker tone.
+    static func tone(_ tone: StickerTone) -> Harmony {
+        switch tone {
+        case .yellow: .yellow
+        case .mint: .green
+        case .lilac: .lilac
+        case .pink: .pink
+        case .orange: .coral
+        case .cyan: .sky
+        case .lime: .lime
+        case .indigo: .night
+        }
+    }
 }
 
 /// The part of the day, for the hero's color, scene and greeting.
@@ -67,20 +72,18 @@ enum DayPart: CaseIterable {
 
     static var current: DayPart { at(.now) }
 
-    /// The hero's colors. Evening is dusk (deep teal); night is Sova indigo.
-    /// In dark mode the daytime colors go deep too, so the card never glows
-    /// on a dark screen.
-    func harmony(dark: Bool = false) -> Harmony {
+    /// The poster behind Today: pink at dawn, blue by day, coral at dusk and
+    /// deep blue at night.
+    var harmony: Harmony { .tone(tone) }
+
+    var tone: StickerTone {
         switch self {
-        case .dawn: dark ? .deep(hue: 0.12, saturation: 0.40, lightness: 0.30) : .light(hue: 0.14, saturation: 0.80, lightness: 0.84)
-        case .morning: dark ? .deep(hue: 0.05, saturation: 0.38, lightness: 0.32) : .light(hue: 0.07, saturation: 0.85, lightness: 0.83)
-        case .afternoon: dark ? .deep(hue: 0.43, saturation: 0.32, lightness: 0.28) : .light(hue: 0.43, saturation: 0.48, lightness: 0.80)
-        case .evening: .deep(hue: 0.55, saturation: 0.45, lightness: 0.30)
-        case .night: .night
+        case .dawn: .pink
+        case .morning, .afternoon: .cyan
+        case .evening: .orange
+        case .night: .indigo
         }
     }
-
-    var harmony: Harmony { harmony() }
 
     var greeting: String {
         switch self {
@@ -94,14 +97,4 @@ enum DayPart: CaseIterable {
     }
 
     var isNight: Bool { self == .night }
-}
-
-extension Color {
-    /// A color from hue, saturation and lightness (each 0…1).
-    static func hsl(_ hue: Double, _ saturation: Double, _ lightness: Double) -> Color {
-        let s = min(max(saturation, 0), 1), l = min(max(lightness, 0), 1)
-        let v = l + s * min(l, 1 - l)
-        let sv = v == 0 ? 0 : 2 * (1 - l / v)
-        return Color(hue: hue, saturation: sv, brightness: v)
-    }
 }

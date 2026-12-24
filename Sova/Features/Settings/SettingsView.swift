@@ -282,10 +282,9 @@ struct SettingsView: View {
                     .buttonStyle(.plain)
                 }
                 Spacer(minLength: 0)
-                OwlMark(size: 70, happy: versionTaps > 0 || streak > 1, bodyColor: StickerTone.yellow.fill,
-                        eyeColor: StickerTone.indigo.fill, pupilColor: StickerTone.yellow.fill,
+                OwlMark(size: 70, happy: versionTaps > 0 || streak > 1, bodyColor: Color.owlBody,
+                        eyeColor: Color.owlEye, pupilColor: Color.owlBody,
                         bellyColor: Color.owlBelly, celebrate: secret)
-                    .rotationEffect(.degrees(8))
                     .overlay { SparkleBurst(trigger: secret, radius: CGSize(width: 110, height: 90), count: 14) }
             }
             HStack(spacing: 8) {
@@ -297,7 +296,7 @@ struct SettingsView: View {
             }
         }
         .padding(20)
-        .background(StickerTone.indigo.fill.shadow(.drop(color: StickerTone.indigo.shadow, radius: 18, y: 10)),
+        .background(StickerTone.indigo.fill,
                     in: .rect(cornerRadius: Radius.hero, style: .continuous))
         .overlay(alignment: .topLeading) {
             SparkleDot(color: StickerTone.pink.fill, size: 13).padding(.leading, 210).padding(.top, 18)
@@ -325,8 +324,8 @@ struct SettingsView: View {
         } label: {
             HStack(spacing: 14) {
                 OwlMark(size: 34, happy: store.isPlus, blinks: false,
-                        bodyColor: StickerTone.yellow.fill, eyeColor: Color(hex: 0x2B1677),
-                        pupilColor: StickerTone.yellow.fill, bellyColor: Color.owlBelly)
+                        bodyColor: Color.owlBody, eyeColor: Color.owlEye,
+                        pupilColor: Color.owlBody, bellyColor: Color.owlBelly)
                     .frame(width: 52, height: 52)
                     .background(StickerTone.indigo.fill, in: .rect(cornerRadius: 16, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
@@ -496,9 +495,8 @@ struct SettingsLabel: View {
                 .font(.system(size: 14, weight: .bold))
                 .foregroundStyle(tone == .indigo ? Color.white : tone.deep)
                 .frame(width: 32, height: 32)
-                .background(tone.fill.shadow(.drop(color: tone.shadow, radius: 4, y: 2)),
+                .background(tone.fill,
                             in: .rect(cornerRadius: 10, style: .continuous))
-                .rotationEffect(.degrees(-4))
             Text(title)
                 .font(.allo(size: 16, weight: .heavy, relativeTo: .body))
                 .tracking(-0.2)
@@ -565,12 +563,12 @@ private struct AppearanceTiles: View {
     @ViewBuilder
     private func preview(_ option: Appearance) -> some View {
         switch option.rawValue {
-        case Appearance.light.rawValue: mini(paper: Color(hex: 0xFAF5EC), card: .white, ink: Color(hex: 0x15102E))
-        case Appearance.dark.rawValue: mini(paper: Color(hex: 0x0E0B1F), card: Color(hex: 0x1B1636), ink: Color(hex: 0xF4F1FF))
+        case Appearance.light.rawValue: mini(paper: Color(hex: 0xE6F3FE), card: .white, ink: Color(hex: 0x0A1C38))
+        case Appearance.dark.rawValue: mini(paper: Color(hex: 0x0A1C38), card: Color(hex: 0x18305A), ink: Color(hex: 0xF3F8FF))
         default:
             HStack(spacing: 0) {
-                mini(paper: Color(hex: 0xFAF5EC), card: .white, ink: Color(hex: 0x15102E))
-                mini(paper: Color(hex: 0x0E0B1F), card: Color(hex: 0x1B1636), ink: Color(hex: 0xF4F1FF))
+                mini(paper: Color(hex: 0xE6F3FE), card: .white, ink: Color(hex: 0x0A1C38))
+                mini(paper: Color(hex: 0x0A1C38), card: Color(hex: 0x18305A), ink: Color(hex: 0xF3F8FF))
             }
         }
     }

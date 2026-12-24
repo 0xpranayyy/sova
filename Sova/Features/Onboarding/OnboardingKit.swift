@@ -60,7 +60,7 @@ struct BigField: View {
                 .font(.hero(size, weight: .heavy))
                 .tracking(-size * 0.04)
                 .foregroundStyle(Color.ink)
-                .tint(Color(hex: 0x6E4BFF))
+                .tint(StickerTone.cyan.fill)
                 .lineLimit(1...2)
                 .textContentType(contentType)
                 .textInputAutocapitalization(.sentences)

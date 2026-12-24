@@ -8,7 +8,7 @@ struct WeeklyReviewCard: View {
 
     @State private var note: String?
 
-    private let tone = StickerTone.yellow
+    private let tone = StickerTone.cyan
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -28,9 +28,7 @@ struct WeeklyReviewCard: View {
             }
 
             HStack(alignment: .top, spacing: 12) {
-                OwlMark(size: 44, happy: true, bodyColor: StickerTone.indigo.fill, eyeColor: StickerTone.yellow.fill,
-                        bellyColor: Color.owlBelly, reactsToTap: false)
-                    .rotationEffect(.degrees(-6))
+                OwlMark(size: 44, happy: true, reactsToTap: false)
                     .accessibilityHidden(true)
                 Text(note ?? review.template)
                     .font(.allo(size: 17, weight: .heavy, relativeTo: .headline))

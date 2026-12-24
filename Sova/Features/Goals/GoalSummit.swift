@@ -1,22 +1,34 @@
 import SwiftUI
 
-/// Your goals on one mountain. Each goal is a flag in its own color, as far
-/// up the trail as it is done, and the owl waits at the top.
+/// The top of Goals: all of them on one mountain. Each goal is a flag in its
+/// own color, as far up the trail as it is done, and the owl waits on top.
 struct GoalSummit: View {
     let goals: [Goal]
     let achieved: Int
+    var actions: [PosterAction] = []
 
     @State private var climbed = false
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    static let height: CGFloat = 238
+    static let height: CGFloat = 348
 
     private var average: Double {
         goals.isEmpty ? (achieved > 0 ? 1 : 0) : goals.map(\.progress).reduce(0, +) / Double(goals.count)
     }
 
     private var percent: Int { Int((average * 100).rounded()) }
+    private var isNew: Bool { goals.isEmpty && achieved == 0 }
+
+    private var headline: String {
+        if isNew { return String(localized: "Aim high.") }
+        return goals.isEmpty ? String(localized: "On top.") : String(localized: "\(percent)% up.")
+    }
+
+    private var detail: String {
+        if isNew { return String(localized: "Pick something big") }
+        if goals.isEmpty { return String(localized: "Every goal reached") }
+        return goals.count == 1 ? String(localized: "on your goal") : String(localized: "across \(goals.count) goals")
+    }
 
     /// The goal with the nearest deadline.
     private var nextDeadline: Goal? {
@@ -24,63 +36,47 @@ struct GoalSummit: View {
     }
 
     var body: some View {
-        let harmony = World.mountain(dark: scheme == .dark)
         let climbers = Array(goals.sorted { $0.progress < $1.progress }.suffix(6))
         let marks = SummitArt.spread(climbers.map(\.progress))
         let up: Bool = climbed || reduceMotion
 
-        GeometryReader { geo in
-            let peak = SummitArt.peak(geo.size)
-            ZStack(alignment: .topLeading) {
-                harmony.bg
-                Canvas { context, size in SummitArt.draw(in: context, size: size, harmony: harmony) }
-
+        Poster(harmony: World.goals, caption: String(localized: "Goals"), headline: [headline], detail: detail,
+               height: Self.height, actions: actions) { size in
+            let peak = SummitArt.peak(size)
+            ZStack {
+                Canvas { context, size in SummitArt.draw(in: context, size: size) }
                 ForEach(Array(climbers.enumerated()), id: \.element.id) { index, goal in
-                    TrailFlag(place: up ? marks[index] : 0, color: StickerTone(goal.accent).fill, ink: harmony.ink)
+                    TrailFlag(place: up ? marks[index] : 0, color: StickerTone(goal.accent).fill)
                         .animation(reduceMotion ? nil : .spring(response: 1.0, dampingFraction: 0.85).delay(Double(index) * 0.07),
                                    value: up ? marks[index] : 0)
                 }
-
-                SceneOwl(size: 40, happy: average >= 0.5, reactsToTap: false)
-                    .position(x: peak.x, y: peak.y - 17)
-
-                SceneTitle(caps: String(localized: "The climb"),
-                           headline: goals.isEmpty ? String(localized: "At the top") : String(localized: "\(percent)% up"),
-                           harmony: harmony) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(goals.count == 1 ? String(localized: "on your goal")
-                             : goals.isEmpty ? String(localized: "every goal reached")
-                             : String(localized: "across \(goals.count) goals"))
-                        if let goal = nextDeadline, let text = goal.deadlineText {
-                            deadline(goal, text: text, harmony: harmony)
-                        }
-                    }
+                SceneOwl(size: 54, happy: average >= 0.5, reactsToTap: false)
+                    .position(x: peak.x, y: peak.y - 24)
+                if let goal = nextDeadline, let text = goal.deadlineText {
+                    deadline(goal, text: text)
+                        .frame(width: size.width * 0.36, alignment: .leading)
+                        .position(x: 20 + size.width * 0.18, y: size.height - Radius.sheet - 48)
                 }
-                .frame(width: geo.size.width * 0.46, alignment: .leading)
-                .padding(.leading, 20)
-                .padding(.top, 18)
             }
+            .accessibilityHidden(true)
         }
-        .sceneCard(height: Self.height)
         .onAppear { climbed = true }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(String(localized: "The climb"))
-        .accessibilityValue(String(localized: "\(percent) percent average across \(goals.count) goals"))
     }
 
     /// The nearest deadline: the goal's name, then how long is left.
-    private func deadline(_ goal: Goal, text: String, harmony: Harmony) -> some View {
+    private func deadline(_ goal: Goal, text: String) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(goal.title)
-                .foregroundStyle(harmony.ink)
+                .font(.allo(size: 14, weight: .heavy, relativeTo: .footnote))
+                .foregroundStyle(Color.navy)
             Text(text)
-                .foregroundStyle((goal.daysLeft ?? 1) < 0 && !harmony.isDark ? Color.alertInk : harmony.mute)
+                .font(.allo(size: 13, weight: .semibold, relativeTo: .caption))
+                .foregroundStyle((goal.daysLeft ?? 1) < 0 ? StickerTone.orange.lip : Color.navy.opacity(0.75))
         }
-        .font(.allo(size: 12, weight: .heavy, relativeTo: .caption))
         .lineLimit(1)
-        .padding(.horizontal, 11)
-        .padding(.vertical, 7)
-        .background(harmony.soft, in: .rect(cornerRadius: 14, style: .continuous))
+        .padding(.horizontal, 13)
+        .padding(.vertical, 9)
+        .background(Color.white, in: .rect(cornerRadius: 16, style: .continuous))
     }
 }
 
@@ -88,7 +84,6 @@ struct GoalSummit: View {
 private struct TrailFlag: View, Animatable {
     var place: Double
     let color: Color
-    let ink: Color
 
     var animatableData: Double {
         get { place }
@@ -97,7 +92,7 @@ private struct TrailFlag: View, Animatable {
 
     var body: some View {
         Canvas { context, size in
-            SummitArt.flag(in: context, at: SummitArt.point(place, size: size), color: color, ink: ink)
+            SummitArt.flag(in: context, at: SummitArt.point(place, size: size), color: color)
         }
         .allowsHitTesting(false)
     }
@@ -105,13 +100,15 @@ private struct TrailFlag: View, Animatable {
 
 /// The mountain, its trail, and where things stand on it.
 enum SummitArt {
-    static func peak(_ size: CGSize) -> CGPoint { CGPoint(x: size.width * 0.72, y: 70) }
+    static func peak(_ size: CGSize) -> CGPoint { CGPoint(x: size.width * 0.70, y: 122) }
 
     /// The trail's turns, from the foot to just below the peak.
     private static func turns(_ size: CGSize) -> [CGPoint] {
         let w = size.width, h = size.height
-        return [CGPoint(x: w * 0.50, y: h - 26), CGPoint(x: w * 0.86, y: h - 62), CGPoint(x: w * 0.61, y: h - 98),
-                CGPoint(x: w * 0.77, y: h - 130), CGPoint(x: w * 0.715, y: 84)]
+        let foot = h - Radius.sheet - 16, top: CGFloat = 138
+        func y(_ share: CGFloat) -> CGFloat { foot + (top - foot) * share }
+        return [CGPoint(x: w * 0.50, y: y(0)), CGPoint(x: w * 0.88, y: y(0.27)), CGPoint(x: w * 0.60, y: y(0.53)),
+                CGPoint(x: w * 0.77, y: y(0.77)), CGPoint(x: w * 0.70, y: y(1))]
     }
 
     /// A place on the trail, 0 at the foot and 1 at the top, by distance walked.
@@ -144,21 +141,19 @@ enum SummitArt {
         return places
     }
 
-    static func draw(in context: GraphicsContext, size: CGSize, harmony: Harmony) {
+    static func draw(in context: GraphicsContext, size: CGSize) {
         let w = size.width, h = size.height
         let peak = peak(size)
-        let rock = harmony.isDark ? harmony.soft : StickerTone.lilac.lip
 
-        context.sparkle(CGPoint(x: w * 0.93, y: 34), 9, harmony.isDark ? StickerTone.yellow.fill : .white)
-        context.sparkle(CGPoint(x: w * 0.55, y: 40), 6, harmony.isDark ? StickerTone.mint.fill : .white)
-        context.cloud(CGPoint(x: w * 0.95, y: 112), scale: 0.8, harmony.soft)
+        context.cloud(CGPoint(x: w * 0.96, y: 156), scale: 0.95)
 
         var range = Path()
-        range.move(to: CGPoint(x: -10, y: h))
-        range.addLine(to: CGPoint(x: w * 0.2, y: h - 76))
-        range.addLine(to: CGPoint(x: w * 0.5, y: h))
+        range.move(to: CGPoint(x: -w * 0.2, y: h))
+        range.addLine(to: CGPoint(x: w * 0.13, y: h - 142))
+        range.addQuadCurve(to: CGPoint(x: w * 0.19, y: h - 142), control: CGPoint(x: w * 0.16, y: h - 156))
+        range.addLine(to: CGPoint(x: w * 0.56, y: h))
         range.closeSubpath()
-        context.fill(range, with: .color(harmony.top))
+        context.fill(range, with: .color(StickerTone.pink.lip))
 
         // The peak has rounded shoulders, so it belongs with the hills.
         var mountain = Path()
@@ -167,7 +162,7 @@ enum SummitArt {
         mountain.addQuadCurve(to: CGPoint(x: peak.x + 12, y: peak.y + 8), control: CGPoint(x: peak.x, y: peak.y - 8))
         mountain.addLine(to: CGPoint(x: w * 1.10, y: h))
         mountain.closeSubpath()
-        context.fill(mountain, with: .color(rock))
+        context.fill(mountain, with: .color(StickerTone.lilac.lip))
 
         // Snow runs down both flanks to the same height, with a soft hem.
         func flank(_ y: CGFloat, left: Bool) -> CGPoint {
@@ -175,7 +170,7 @@ enum SummitArt {
             let top = peak.x + (left ? -12 : 12), foot = left ? w * 0.30 : w * 1.10
             return CGPoint(x: top + (foot - top) * share, y: y)
         }
-        let hem = peak.y + 36
+        let hem = peak.y + 46
         let l = flank(hem, left: true), r = flank(hem, left: false)
         var snow = Path()
         snow.move(to: l)
@@ -194,32 +189,20 @@ enum SummitArt {
         let turns = turns(size)
         trail.move(to: turns[0])
         for point in turns.dropFirst().dropLast() { trail.addLine(to: point) }
-        context.stroke(trail, with: .color(Color.white.opacity(harmony.isDark ? 0.45 : 0.8)),
-                       style: StrokeStyle(lineWidth: 3.5, lineCap: .round, lineJoin: .round, dash: [0.1, 8]))
-
-        var ground = Path()
-        ground.move(to: CGPoint(x: 0, y: h - 14))
-        ground.addQuadCurve(to: CGPoint(x: w, y: h - 12), control: CGPoint(x: w * 0.5, y: h - 34))
-        ground.addLine(to: CGPoint(x: w, y: h))
-        ground.addLine(to: CGPoint(x: 0, y: h))
-        ground.closeSubpath()
-        context.fill(ground, with: .color(harmony.pill))
+        context.stroke(trail, with: .color(.white), style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round, dash: [0.1, 11]))
     }
 
-    static func flag(in context: GraphicsContext, at foot: CGPoint, color: Color, ink: Color) {
+    static func flag(in context: GraphicsContext, at foot: CGPoint, color: Color) {
         var pole = Path()
         pole.move(to: foot)
-        pole.addLine(to: CGPoint(x: foot.x, y: foot.y - 28))
+        pole.addLine(to: CGPoint(x: foot.x, y: foot.y - 36))
         var cloth = Path()
-        cloth.move(to: CGPoint(x: foot.x, y: foot.y - 29))
-        cloth.addLine(to: CGPoint(x: foot.x + 20, y: foot.y - 22))
-        cloth.addLine(to: CGPoint(x: foot.x, y: foot.y - 14))
+        cloth.move(to: CGPoint(x: foot.x, y: foot.y - 36))
+        cloth.addLine(to: CGPoint(x: foot.x + 26, y: foot.y - 27))
+        cloth.addLine(to: CGPoint(x: foot.x, y: foot.y - 17))
         cloth.closeSubpath()
-        // A white edge keeps every color clear of the rock behind it.
-        context.stroke(cloth, with: .color(.white), style: StrokeStyle(lineWidth: 5, lineJoin: .round))
-        context.stroke(cloth, with: .color(color), style: StrokeStyle(lineWidth: 2, lineJoin: .round))
+        context.stroke(cloth, with: .color(color), style: StrokeStyle(lineWidth: 3, lineJoin: .round))
         context.fill(cloth, with: .color(color))
-        context.stroke(pole, with: .color(StickerTone.indigo.border), style: StrokeStyle(lineWidth: 3, lineCap: .round))
-        context.disc(foot, 3.5, .white)
+        context.stroke(pole, with: .color(.navy), style: StrokeStyle(lineWidth: 4, lineCap: .round))
     }
 }

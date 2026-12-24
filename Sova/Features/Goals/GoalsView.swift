@@ -2,8 +2,8 @@ import SwiftUI
 import SwiftData
 
 /// Your goals. Up top, one mountain with every goal as a flag on the trail,
-/// as high as it is done, and the owl waiting at the summit. Below, quick filters, the goal cards, the
-/// ones you've achieved, and the archive.
+/// as high as it is done, and the owl waiting at the summit. Below, quick
+/// filters, the goal cards, the ones you've achieved, and the archive.
 struct GoalsView: View {
     @Environment(AppRouter.self) private var router
     @Environment(\.modelContext) private var context
@@ -27,20 +27,15 @@ struct GoalsView: View {
 
         NavigationStack(path: $path) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    ScreenTitle(title: String(localized: "Goals"), subtitle: subtitle(inProgress.count, achieved.count)) {
-                        CircleAction(symbol: "plus", label: String(localized: "New goal")) { router.sheet = router.newGoalSheet }
-                    }
-                    .padding(.top, 4)
-                    .padding(.bottom, 2)
-
+                GoalSummit(goals: inProgress, achieved: achieved.count, actions: [
+                    PosterAction(symbol: "plus", label: String(localized: "New goal")) { router.sheet = router.newGoalSheet },
+                ])
+                VStack(alignment: .leading, spacing: 16) {
                     if live.isEmpty {
                         EmptyState(title: String(localized: "No goals yet"),
                                    message: String(localized: "Add a goal and break it into steps you can check off."),
                                    actionTitle: String(localized: "Set a goal")) { router.sheet = router.newGoalSheet }
                     } else {
-                        GoalSummit(goals: inProgress, achieved: achieved.count)
-
                         if inProgress.count > 1 {
                             GoalFilterChips(selection: Binding(get: { active }, set: { filter = $0 }), counts: counts)
                                 .padding(.horizontal, -16)
@@ -87,13 +82,13 @@ struct GoalsView: View {
                 }
                 .readableColumn()
                 .padding(.horizontal, 16)
-                .padding(.top, 8)
+                .padding(.top, 6)
                 .padding(.bottom, 100)
                 .animation(.spring(response: 0.45, dampingFraction: 0.85), value: filter)
                 .animation(.spring(response: 0.45, dampingFraction: 0.85), value: achieved.count)
             }
             .scrollIndicators(.hidden)
-            .background { CanvasBackground() }
+            .posterPage(World.goals.bg)
             .toolbarVisibility(.hidden, for: .navigationBar)
             .refreshable {
                 // Pull down for a word from the owl.
@@ -121,12 +116,6 @@ struct GoalsView: View {
                 Text(String(localized: "Its steps are deleted too. Linked tasks are kept."))
             }
         }
-    }
-
-    private func subtitle(_ inProgress: Int, _ achieved: Int) -> String {
-        if inProgress == 0 && achieved == 0 { return String(localized: "Nothing in progress") }
-        if achieved > 0 { return String(localized: "\(inProgress) in progress · \(achieved) achieved") }
-        return String(localized: "\(inProgress) in progress")
     }
 
     private func card(_ goal: Goal) -> some View {
@@ -252,7 +241,6 @@ private struct GoalFilterChips: View {
                             .padding(.horizontal, 14)
                             .frame(height: 38)
                             .background(on ? filter.tone.fill : Color.surface, in: .capsule)
-                            .overlay(Capsule().strokeBorder(Color.hairline, lineWidth: on ? 0 : 1.5))
                         }
                         .buttonStyle(.pressable)
                         .accessibilityAddTraits(on ? .isSelected : [])
@@ -287,7 +275,6 @@ private struct TrophyRow: View {
                     .font(.system(size: 18, weight: .bold))
                     .foregroundStyle(archived ? Color.inkSecondary : (tone == .indigo ? Color.white : tone.deep))
             }
-            .rotationEffect(.degrees(-8))
             VStack(alignment: .leading, spacing: 2) {
                 Text(goal.title)
                     .font(.allo(size: 17, weight: .heavy, relativeTo: .headline))

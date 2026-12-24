@@ -16,20 +16,15 @@ struct RoutinesView: View {
 
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    ScreenTitle(title: String(localized: "Rituals"),
-                                subtitle: routines.isEmpty ? String(localized: "Little things, every day")
-                                    : String(localized: "\(doneToday) of \(today.count) today")) {
-                        CircleAction(symbol: "plus", label: String(localized: "New ritual")) { router.sheet = router.newRoutineSheet }
-                    }
-                    .padding(.top, 4)
-
+                RitualGarden(routines: routines, done: doneToday, total: today.count, actions: [
+                    PosterAction(symbol: "plus", label: String(localized: "New ritual")) { router.sheet = router.newRoutineSheet },
+                ])
+                VStack(alignment: .leading, spacing: 26) {
                     if routines.isEmpty {
                         EmptyState(title: String(localized: "No rituals yet"),
                                    message: String(localized: "Rituals are things you do on a schedule, like reading or a morning walk."),
                                    actionTitle: String(localized: "Add a ritual")) { router.sheet = router.newRoutineSheet }
                     } else {
-                        RitualGarden(routines: routines, done: doneToday, total: today.count)
                         TipView(RitualCountTip())
 
                         if today.isEmpty {
@@ -57,7 +52,6 @@ struct RoutinesView: View {
                                             .foregroundStyle(StickerTone.lilac.deep)
                                             .frame(width: 28, height: 28)
                                             .background(StickerTone.lilac.fill, in: .rect(cornerRadius: 9, style: .continuous))
-                                            .rotationEffect(.degrees(-6))
                                         SectionLabel(String(localized: "Resting today"), trailing: "\(resting.count)")
                                         Image(systemName: "chevron.right")
                                             .font(.caption.weight(.heavy))
@@ -85,11 +79,11 @@ struct RoutinesView: View {
                 }
                 .readableColumn()
                 .padding(.horizontal, 16)
-                .padding(.top, 8)
+                .padding(.top, 6)
                 .padding(.bottom, 100)
             }
             .scrollIndicators(.hidden)
-            .background { CanvasBackground() }
+            .posterPage(World.rituals.bg)
             .toolbarVisibility(.hidden, for: .navigationBar)
             .refreshable {
                 // Pull down for a habit tip from the owl.

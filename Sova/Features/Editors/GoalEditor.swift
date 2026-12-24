@@ -303,7 +303,6 @@ struct GoalEditor: View {
                     .frame(width: 46, height: 46)
                     .background(tone == .indigo ? Color.white.opacity(0.15) : tone.deep,
                                 in: .rect(cornerRadius: 15, style: .continuous))
-                    .rotationEffect(.degrees(-5))
                     .contentTransition(.symbolEffect(.replace))
                 Spacer()
                 HStack(alignment: .firstTextBaseline, spacing: 0) {
@@ -330,7 +329,6 @@ struct GoalEditor: View {
         }
         .foregroundStyle(ink)
         .block(tone, cornerRadius: 30)
-        .rotationEffect(.degrees(-1.5))
         .phaseAnimator(reduceMotion ? [0] : [0, 1], trigger: wiggle) { view, phase in
             view.rotationEffect(.degrees(phase == 1 ? 2.5 : 0)).scaleEffect(phase == 1 ? 1.03 : 1)
         } animation: { _ in .open(0.28) }

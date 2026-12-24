@@ -75,17 +75,15 @@ struct PlusView: View {
     private var header: some View {
         HStack(alignment: .center, spacing: 14) {
             ZStack(alignment: .top) {
-                OwlMark(size: 58, happy: true, bodyColor: StickerTone.yellow.fill, eyeColor: StickerTone.indigo.fill,
-                        pupilColor: StickerTone.yellow.fill, bellyColor: Color.owlBelly, celebrate: cheers)
+                OwlMark(size: 58, happy: true, bodyColor: Color.owlBody, eyeColor: Color.owlEye,
+                        pupilColor: Color.owlBody, bellyColor: Color.owlBelly, celebrate: cheers)
                     .padding(.top, 16)
                 PlusCrown()
                     .frame(width: 30, height: 21)
-                    .rotationEffect(.degrees(-10))
                     .offset(x: 5, y: 2)
             }
             .frame(width: 84, height: 84)
             .background(StickerTone.indigo.fill, in: .rect(cornerRadius: 26, style: .continuous))
-            .rotationEffect(.degrees(-3))
             .overlay { SparkleBurst(trigger: cheers, radius: CGSize(width: 130, height: 100)) }
             .accessibilityHidden(true)
 
@@ -122,7 +120,7 @@ struct PlusView: View {
         VStack(spacing: 6) {
             Image(systemName: symbol)
                 .font(.system(size: 14, weight: .bold))
-                .foregroundStyle(tone == .pink ? Color.white : tone.deep)
+                .foregroundStyle(tone.deep)
                 .frame(width: 30, height: 30)
                 .background(tone.fill, in: .circle)
             Text(title)
@@ -134,7 +132,6 @@ struct PlusView: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 10)
         .background(Color.surface, in: .rect(cornerRadius: 18, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.hairline, lineWidth: 1.5))
         .accessibilityElement(children: .combine)
     }
 

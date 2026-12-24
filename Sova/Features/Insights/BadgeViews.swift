@@ -116,7 +116,7 @@ struct BadgeShelf: View {
     private var page: some View {
         let shape = RoundedRectangle(cornerRadius: Radius.hero, style: .continuous)
         return ZStack {
-            shape.fill(Color(light: 0xFFFDF6, dark: 0x1A1533))
+            shape.fill(Color.surface)
             Canvas { context, size in
                 let step: CGFloat = 16
                 var y: CGFloat = step / 2
@@ -346,7 +346,7 @@ struct NewStickerBanner: View {
             .padding(.leading, 12)
             .padding(.trailing, 14)
             .padding(.vertical, 10)
-            .background(StickerTone.yellow.fill.shadow(.drop(color: StickerTone.yellow.shadow, radius: 14, y: 8)),
+            .background(StickerTone.yellow.fill,
                         in: .rect(cornerRadius: Radius.tile, style: .continuous))
         }
         .buttonStyle(.pressable)

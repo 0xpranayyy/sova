@@ -74,7 +74,7 @@ struct GoalDetailView: View {
         return VStack(alignment: .leading, spacing: 0) {
             HStack {
                 MonoCaps(goal.deadlineText ?? String(localized: "No deadline"),
-                         color: tone == .indigo ? tone.deep : tone.deep)
+                         color: tone.deep)
                 if goal.isBehindPace { BehindPacePill(ink: tone.deep) }
                 Spacer()
                 Image(systemName: goal.symbol).font(.system(size: 22, weight: .semibold))
@@ -143,7 +143,7 @@ struct GoalDetailView: View {
                 Slider(value: $goal.manualProgress, in: 0...1, step: 0.01) {
                     Text("Progress")
                 }
-                .tint(StickerTone(goal.accent) == .yellow ? StickerTone.yellow.deep : StickerTone(goal.accent).fill)
+                .tint(StickerTone(goal.accent) == .yellow ? StickerTone.yellow.lip : StickerTone(goal.accent).fill)
                 Text("No steps yet. Set progress here, or add steps below.")
                     .font(.allo(.footnote))
                     .foregroundStyle(Color.inkSecondary)

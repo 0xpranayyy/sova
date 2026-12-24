@@ -22,7 +22,10 @@ struct DayInTheMaking: View {
             }
             .padding(.leading, 4)
 
-            DayHeaderCard(greeting: TodayView.greeting(for: name), done: 0, total: rituals.count, streak: 0)
+            DayHeaderCard(greeting: TodayView.greeting(for: name), done: 0, total: rituals.count, streak: 0,
+                          things: rituals.prefix(4).enumerated().map { index, ritual in
+                              DayThing(id: "\(index)", symbol: ritual.symbol, tone: StickerTone(ritual.accent), done: false)
+                          }, fullBleed: false)
 
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
@@ -67,7 +70,6 @@ struct DayInTheMaking: View {
         .padding(.horizontal, 12)
         .frame(height: 34)
         .background(tone.fill, in: .capsule)
-        .shadow(color: tone.shadow, radius: 6, y: 3)
     }
 
     /// A spot still waiting for an answer.

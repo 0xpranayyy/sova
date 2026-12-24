@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A small uppercase label, Allo heavy with open tracking ("UP NEXT").
+/// A small quiet label in sentence case ("Up next").
 struct MonoCaps: View {
     let text: String
     var color: Color = .inkSecondary
@@ -14,14 +14,12 @@ struct MonoCaps: View {
 
     var body: some View {
         Text(text)
-            .font(.allo(size: size, weight: .heavy, relativeTo: .caption))
-            .tracking(1.4)
-            .textCase(.uppercase)
+            .font(.allo(size: size + 2.5, weight: .semibold, relativeTo: .footnote))
             .foregroundStyle(color)
     }
 }
 
-/// A section heading: a small uppercase label.
+/// A section heading in a quiet size.
 struct SectionLabel: View {
     let title: String
     var trailing: String? = nil
@@ -47,74 +45,48 @@ struct SectionLabel: View {
     }
 }
 
-/// A screen header: a small label and action on top, then a huge heavy
-/// title that ends with a period, the way Allo sets its name.
-struct ScreenTitle<Trailing: View>: View {
-    let title: String
-    var subtitle: String? = nil
-    @ViewBuilder var trailing: Trailing
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                if let subtitle { MonoCaps(subtitle) }
-                Spacer()
-                trailing
-            }
-            .frame(minHeight: 44)
-            Text("\(Text(title).foregroundStyle(Color.ink))\(Text(".").foregroundStyle(Color(hex: 0xFFC800)))")
-                .font(.hero(58, weight: .heavy))
-                .tracking(-2.6)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .accessibilityLabel(title)
-                .accessibilityAddTraits(.isHeader)
-        }
-        .padding(.horizontal, 4)
-    }
-}
-
-/// A round white button for a screen's top-right action.
+/// A round button in a top row: navy on the bright posters, white on the deep
+/// ones, and whichever reads on the page when `inverted` is left out.
 struct CircleAction: View {
     let symbol: String
     let label: String
+    var inverted: Bool? = nil
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 18, weight: .bold))
-                .foregroundStyle(Color.ink)
+                .font(.system(size: 17, weight: .bold))
+                .foregroundStyle(inverted.map { $0 ? Color.navy : Color.white } ?? Color.inkInverse)
                 .frame(width: 44, height: 44)
-                .background(Color.surface.shadow(.drop(color: Color.night.opacity(0.08), radius: 8, y: 4)), in: .circle)
-                .overlay(Circle().strokeBorder(Color.hairline, lineWidth: 1.5))
+                .background(inverted.map { $0 ? Color.white : Color.navy } ?? Color.ink, in: .circle)
         }
         .buttonStyle(.pressable)
         .accessibilityLabel(label)
     }
 }
 
-/// A calm section label: mono caps with an optional count chip, as in
-/// onboarding. "UP NEXT", "RITUALS  2 LEFT".
+/// A section title: big, heavy and close-set, with a plain count beside it.
 struct SectionCaps: View {
     let title: String
     var count: String? = nil
-    var color: Color = Color.ink.opacity(0.5)
+    var color: Color = .ink
 
     var body: some View {
-        HStack(spacing: 8) {
-            MonoCaps(title, color: color)
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(title)
+                .font(.hero(24, weight: .heavy))
+                .tracking(-0.9)
+                .foregroundStyle(color)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Spacer(minLength: 4)
             if let count {
                 Text(count)
-                    .font(.mono(11))
-                    .textCase(.uppercase)
-                    .foregroundStyle(Color.ink)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(Color.ink.opacity(0.07), in: .capsule)
+                    .font(.allo(size: 15, weight: .semibold, relativeTo: .subheadline).monospacedDigit())
+                    .foregroundStyle(color.opacity(0.7))
                     .contentTransition(.numericText())
             }
-            Spacer(minLength: 0)
         }
         .padding(.horizontal, 4)
         .accessibilityElement(children: .combine)
@@ -122,29 +94,36 @@ struct SectionCaps: View {
     }
 }
 
-/// The owl saying something: a small owl and a speech bubble.
+/// The owl on the poster saying something: a navy bubble whose tail points
+/// up at it.
 struct OwlSays: View {
     let line: String
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            OwlMark(size: 34, blinks: true, bodyColor: StickerTone.yellow.fill, eyeColor: StickerTone.indigo.fill,
-                    pupilColor: StickerTone.yellow.fill, bellyColor: Color.owlBelly)
-                .accessibilityHidden(true)
-            Text(line)
-                .font(.allo(size: 15, weight: .heavy, relativeTo: .subheadline))
-                .foregroundStyle(Color(light: 0x2B1677, dark: 0xF4F1FF))
-                .fixedSize(horizontal: false, vertical: true)
-                .contentTransition(.opacity)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 11)
-                .background(Color.surface, in: UnevenRoundedRectangle(topLeadingRadius: 6, bottomLeadingRadius: 20,
-                                                                     bottomTrailingRadius: 20, topTrailingRadius: 20,
-                                                                     style: .continuous))
-                .shadow(color: Color.cardShadow, radius: 10, y: 5)
-                .padding(.top, 6)
-            Spacer(minLength: 0)
-        }
-        .accessibilityElement(children: .combine)
+        Text(line)
+            .font(.allo(size: 16, weight: .semibold, relativeTo: .subheadline))
+            .foregroundStyle(.white)
+            .fixedSize(horizontal: false, vertical: true)
+            .contentTransition(.opacity)
+            .padding(.horizontal, 18)
+            .padding(.vertical, 14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.panel, in: .rect(cornerRadius: 24, style: .continuous))
+            .background(alignment: .topTrailing) {
+                BubbleTail().fill(Color.panel).frame(width: 26, height: 20).offset(x: -96, y: -13)
+            }
+            .accessibilityElement(children: .combine)
+    }
+}
+
+/// A speech bubble's tail, leaning toward whoever is talking.
+private struct BubbleTail: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.maxX - 3, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        path.closeSubpath()
+        return path
     }
 }

@@ -58,12 +58,10 @@ struct PlanCard: View {
                 if let badge {
                     Text(badge)
                         .font(.allo(size: 11, weight: .heavy, relativeTo: .caption2))
-                        .tracking(0.8)
                         .padding(.horizontal, 9)
                         .padding(.vertical, 4)
                         .background(StickerTone.pink.fill, in: .capsule)
-                        .foregroundStyle(.white)
-                        .rotationEffect(.degrees(4))
+                        .foregroundStyle(StickerTone.pink.deep)
                         .offset(x: -14, y: -10)
                 }
             }
@@ -93,12 +91,9 @@ struct PlanCard: View {
     private var background: some View {
         let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
         if selected {
-            shape.fill(tone.fill.shadow(.drop(color: tone.shadow, radius: 12, y: 6)))
-            shape.fill(LinearGradient(colors: [Color.white.opacity(0.24), .clear], startPoint: .top, endPoint: .center))
-            shape.strokeBorder(tone.deep, lineWidth: 2.5)
+            shape.fill(tone.fill)
         } else {
-            shape.fill(Color.surface.shadow(.drop(color: Color.night.opacity(0.05), radius: 8, y: 4)))
-            shape.strokeBorder(Color.hairline, lineWidth: 1.5)
+            shape.fill(Color.surface)
         }
     }
 

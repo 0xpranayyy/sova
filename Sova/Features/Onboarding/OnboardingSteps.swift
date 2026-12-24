@@ -79,7 +79,7 @@ struct HelloStep: View {
                 .shadow(color: StickerTone.yellow.shadow, radius: 18, y: 10)
                 .reveal(0)
 
-            Text("Hi\(Text(".").foregroundStyle(StickerTone.pink.fill)) I'm Sova.")
+            Text("Hi\(Text(".").foregroundStyle(StickerTone.orange.fill)) I'm Sova.")
                 .font(.hero(titleSize, weight: .heavy))
                 .tracking(-2.4)
                 .foregroundStyle(Color.ink)
@@ -297,7 +297,7 @@ struct NameStep: View {
         let line: String = trimmed.isEmpty ? greeting : "\(greeting),\n\(trimmed)"
         return VStack(alignment: .leading, spacing: 0) {
             MonoCaps(String(localized: "Your Today"), color: Color.ink.opacity(0.55))
-            Text("\(line)\(Text(".").foregroundStyle(StickerTone.pink.fill))")
+            Text("\(line)\(Text(".").foregroundStyle(StickerTone.orange.fill))")
                 .font(.hero(30, weight: .heavy))
                 .tracking(-1.2)
                 .foregroundStyle(Color.ink)
@@ -502,7 +502,7 @@ struct GoalStep: View {
             HStack(spacing: 8) {
                 Image(systemName: suggestion.symbol)
                     .font(.system(size: 14, weight: .bold))
-                    .foregroundStyle(selected ? tone.deep : (tone == .indigo ? tone.fill : tone.deep))
+                    .foregroundStyle(selected ? tone.deep : tone.onPage)
                 Text(suggestion.title)
                     .font(.allo(size: 16, weight: .heavy, relativeTo: .headline))
                     .tracking(-0.3)
@@ -511,7 +511,6 @@ struct GoalStep: View {
             .padding(.horizontal, 16)
             .frame(height: 46)
             .background(selected ? tone.fill : Color.surface, in: .capsule)
-            .overlay(Capsule().strokeBorder(Color.hairline, lineWidth: selected ? 0 : 1.5))
             .scaleEffect(selected ? 1.04 : 1)
         }
         .buttonStyle(.pressable)
@@ -642,8 +641,8 @@ private struct NotificationPreview: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            OwlMark(size: 30, blinks: false, bodyColor: StickerTone.yellow.fill, eyeColor: StickerTone.indigo.fill,
-                    pupilColor: StickerTone.yellow.fill, bellyColor: Color.owlBelly, reactsToTap: false)
+            OwlMark(size: 30, blinks: false, bodyColor: Color.owlBody, eyeColor: Color.owlEye,
+                    pupilColor: Color.owlBody, bellyColor: Color.owlBelly, reactsToTap: false)
                 .frame(width: 42, height: 42)
                 .background(StickerTone.indigo.fill, in: .rect(cornerRadius: 11, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
@@ -662,7 +661,6 @@ private struct NotificationPreview: View {
         }
         .padding(14)
         .background(Color.surface, in: .rect(cornerRadius: 22, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.hairline, lineWidth: 1))
         .shadow(color: Color.night.opacity(0.12), radius: 18, y: 10)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Example notification: Good morning, with your top three for the day.")
@@ -813,8 +811,8 @@ struct FinishStep: View {
                 StickerTone.indigo.fill
                 SparkleBurst(trigger: hop, radius: CGSize(width: 160, height: 130), count: 16)
                     .position(x: w / 2, y: h * 0.5)
-                OwlMark(size: min(170, h * 0.5), happy: true, blinks: false, bodyColor: StickerTone.yellow.fill,
-                        eyeColor: StickerTone.indigo.fill, pupilColor: StickerTone.yellow.fill,
+                OwlMark(size: min(170, h * 0.5), happy: true, blinks: false, bodyColor: Color.owlBody,
+                        eyeColor: Color.owlEye, pupilColor: Color.owlBody,
                         bellyColor: Color.owlBelly, celebrate: hop)
                     .position(x: w / 2, y: h * 0.54)
                 SparkleDot(color: StickerTone.yellow.fill, size: 30).position(x: w * 0.15, y: h * 0.18).pop(0)

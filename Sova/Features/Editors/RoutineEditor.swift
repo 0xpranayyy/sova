@@ -201,7 +201,6 @@ struct RoutineEditor: View {
             .padding(16)
             .frame(width: 156, height: 156, alignment: .topLeading)
             .background(tone.fill, in: .rect(cornerRadius: 34, style: .continuous))
-            .rotationEffect(.degrees(-3))
             .phaseAnimator(reduceMotion ? [0] : [0, 1], trigger: wiggle) { view, phase in
                 view.rotationEffect(.degrees(phase == 1 ? 4 : 0)).scaleEffect(phase == 1 ? 1.05 : 1)
             } animation: { _ in .open(0.28) }
@@ -247,7 +246,6 @@ struct RoutineEditor: View {
                         .foregroundStyle(Color.ink)
                         .frame(maxWidth: .infinity, minHeight: 50)
                         .background(Color.surface, in: .capsule)
-                        .overlay(Capsule().strokeBorder(Color.hairline, lineWidth: 1.5))
                 }
                 .buttonStyle(.pressable)
             }
@@ -370,10 +368,8 @@ struct StreakCard: View {
                     .foregroundStyle(ink)
                     .frame(width: 64, height: 64)
                     .background(ink.opacity(0.14), in: .rect(cornerRadius: 20, style: .continuous))
-                    .rotationEffect(.degrees(-6))
                 Spacer()
                 OwlMark(size: 70, happy: true, blinks: false, reactsToTap: false)
-                    .rotationEffect(.degrees(8))
             }
             Spacer()
             Text("\(streak)")

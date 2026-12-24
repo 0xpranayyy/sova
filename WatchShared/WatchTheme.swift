@@ -20,27 +20,27 @@ enum WatchTone: String {
 
     var fill: Color {
         switch self {
-        case .yellow: Color(watchHex: 0xFFE94D)
-        case .mint: Color(watchHex: 0x4DF2B0)
-        case .lilac: Color(watchHex: 0xD9CEFF)
-        case .pink: Color(watchHex: 0xFF5C93)
-        case .orange: Color(watchHex: 0xFFA03A)
-        case .cyan: Color(watchHex: 0x3DCBFF)
-        case .lime: Color(watchHex: 0xC2F53A)
-        case .indigo: Color(watchHex: 0x3B26A6)
+        case .yellow: Color(watchHex: 0xFFD23F)
+        case .mint: Color(watchHex: 0x34C77F)
+        case .lilac: Color(watchHex: 0xA5A3FF)
+        case .pink: Color(watchHex: 0xFFB1D0)
+        case .orange: Color(watchHex: 0xFF6B4A)
+        case .cyan: Color(watchHex: 0x4DB3FF)
+        case .lime: Color(watchHex: 0xB9E34F)
+        case .indigo: Color(watchHex: 0x1E4FA8)
         }
     }
 
     /// Text and glyphs on the fill.
     var deep: Color {
         switch self {
-        case .yellow: Color(watchHex: 0x5E4A00)
-        case .mint: Color(watchHex: 0x0B5A3C)
-        case .lilac: Color(watchHex: 0x4423B8)
-        case .pink: Color(watchHex: 0x5E0A26)
-        case .orange: Color(watchHex: 0x6B3400)
-        case .cyan: Color(watchHex: 0x063F73)
-        case .lime: Color(watchHex: 0x2F5A00)
+        case .yellow: Color(watchHex: 0x0A1C38)
+        case .mint: Color(watchHex: 0x0A1C38)
+        case .lilac: Color(watchHex: 0x0A1C38)
+        case .pink: Color(watchHex: 0x0A1C38)
+        case .orange: Color(watchHex: 0x0A1C38)
+        case .cyan: Color(watchHex: 0x0A1C38)
+        case .lime: Color(watchHex: 0x0A1C38)
         case .indigo: Color(watchHex: 0xFFE94D)
         }
     }

@@ -1,11 +1,11 @@
 import SwiftUI
 import SwiftData
 
-/// "Add a task…" right on the Tasks screen: big type on an indigo line,
+/// "Add a task…" right on the Tasks screen: big type on a navy line,
 /// with what Sova understood shown as chips underneath (when, goal,
 /// priority). Return adds it and keeps the line ready for the next one.
 struct InlineAdd: View {
-    /// The day picked on the branch, so a new task lands where you're looking.
+    /// The day picked up top, so a new task lands where you're looking.
     var day: Date? = nil
 
     @Environment(\.modelContext) private var context
@@ -28,7 +28,7 @@ struct InlineAdd: View {
                     .font(.hero(24, weight: .heavy))
                     .tracking(-0.8)
                     .foregroundStyle(Color.ink)
-                    .tint(Color(hex: 0x6E4BFF))
+                    .tint(StickerTone.cyan.fill)
                     .focused($focused)
                     .submitLabel(.done)
                     .onSubmit(add)
@@ -91,7 +91,6 @@ struct InlineAdd: View {
         .padding(.horizontal, 11)
         .frame(height: 30)
         .background(on ? StickerTone.indigo.fill : Color.surface, in: .capsule)
-        .overlay(Capsule().strokeBorder(Color.hairline, lineWidth: on ? 0 : 1.5))
     }
 
     private func add() {

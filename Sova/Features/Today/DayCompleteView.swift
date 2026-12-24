@@ -36,8 +36,8 @@ struct DayCompleteView: View {
                     .frame(width: 172, height: 172)
                     .position(owl)
                 OwlMark(size: 84, happy: true,
-                        bodyColor: StickerTone.yellow.fill, eyeColor: StickerTone.indigo.fill,
-                        pupilColor: StickerTone.yellow.fill, bellyColor: Color.owlBelly,
+                        bodyColor: Color.owlBody, eyeColor: Color.owlEye,
+                        pupilColor: Color.owlBody, bellyColor: Color.owlBelly,
                         reactsToTap: false)
                     .position(owl)
 

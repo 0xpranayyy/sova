@@ -260,14 +260,7 @@ struct DayWidgetView: View {
         .frame(height: 164)
         .background {
             UnevenRoundedRectangle(bottomLeadingRadius: 26, bottomTrailingRadius: 26, style: .continuous)
-                .fill(fullColor ? AnyShapeStyle(StickerTone.indigo.fill) : AnyShapeStyle(Color.primary.opacity(0.1)))
-                .overlay {
-                    if fullColor {
-                        UnevenRoundedRectangle(bottomLeadingRadius: 26, bottomTrailingRadius: 26, style: .continuous)
-                            .fill(RadialGradient(colors: [Color.white.opacity(0.14), .clear],
-                                                 center: UnitPoint(x: 0.15, y: -0.2), startRadius: 0, endRadius: 240))
-                    }
-                }
+                .fill(fullColor ? AnyShapeStyle(Harmony.night.bg) : AnyShapeStyle(Color.primary.opacity(0.1)))
                 .overlay {
                     GeometryReader { geo in
                         WidgetSparkle(tone: .pink, size: 13).position(x: geo.size.width - 22, y: 26)
@@ -312,8 +305,8 @@ struct DayWidgetView: View {
                 .padding(.vertical, 2)
                 .background {
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .fill(fullColor ? Color.surface.shadow(.drop(color: Color.night.opacity(0.06), radius: 8, y: 4))
-                                        : Color.primary.opacity(0.06).shadow(.drop(color: .clear, radius: 0)))
+                        .fill(fullColor ? Color.surface
+                                        : Color.primary.opacity(0.06))
                 }
             }
 
@@ -385,7 +378,6 @@ struct RitualsWidgetView: View {
                     .widgetAccentedRenderingMode(.accentedDesaturated)
                     .scaledToFit()
                     .frame(height: isLarge ? 46 : 36)
-                    .rotationEffect(.degrees(6))
                     .accessibilityHidden(true)
             }
 

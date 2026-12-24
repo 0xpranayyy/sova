@@ -120,7 +120,9 @@
 - **The film owl:** `owl()` and `hopState()` in the film renderer (scratchpad, not committed). It uses the same tokens as the apps.
 
 ### The scenes
-Every tab opens on one flat scene drawn from real data, in `Harmony` tints: Today is the sky (`DayScene`), Tasks a branch (`WeekBranch`), Rituals a garden (`RitualGarden`), Goals a mountain (`GoalSummit`), Insights a constellation (`WeekConstellation`). Hills, clouds, leaves and sparkles are shared in `Components/Scenes/SceneKit.swift`. A scene plays once when it appears, then only the owl moves.
+Every tab opens on a `Poster`: one flat saturated color up to the top of the screen, a big sentence-case headline with a period, and real things standing behind the rounded sheet that slides over it. Today (`DayHeaderCard`) changes color with the time of day and shows what's left as slips and cards beside the owl; each one sinks behind the sheet when it's done. Tasks is a folder per day (`WeekFolders`), Rituals a garden (`RitualGarden`), Goals a mountain (`GoalSummit`), Insights a constellation (`WeekConstellation`). Shared pieces are in `Components/Scenes/SceneKit.swift`.
+
+The look: navy ink on flat blocks (sky, coral, green, pink, yellow, violet), white cards on a pale blue page. No shadows, gradients, rings or tracked capitals. Only objects lean; cards and text stay straight. A scene plays once when it appears, then only the owl moves.
 
 ### The owner's rules
 - 2026-11-21: "stick to the original branding, use original logo". Flat sticker colors only, no gradients, glows or glass in brand motion.

@@ -165,8 +165,8 @@ struct OnboardingView: View {
                     .accessibilityElement()
                     .accessibilityLabel("Step \(position + 1) of \(indicated.count)")
                     .transition(.opacity)
-                OwlMark(size: 32, happy: owlHappy, bodyColor: StickerTone.yellow.fill,
-                        eyeColor: StickerTone.indigo.fill, pupilColor: StickerTone.yellow.fill,
+                OwlMark(size: 32, happy: owlHappy, bodyColor: Color.owlBody,
+                        eyeColor: Color.owlEye, pupilColor: Color.owlBody,
                         bellyColor: Color.owlBelly, reactsToTap: false)
                     .accessibilityHidden(true)
                     .transition(.opacity.combined(with: .scale(scale: 0.6)))
@@ -309,13 +309,12 @@ struct OwlProgress: View {
             ZStack(alignment: .leading) {
                 Capsule().fill(Color.ink.opacity(0.08))
                 Capsule()
-                    .fill(tone.fill.shadow(.drop(color: tone.shadow, radius: 4, y: 2)))
+                    .fill(tone.fill)
                     .overlay(alignment: .top) {
                         Capsule().fill(Color.white.opacity(0.45)).frame(height: 3).padding(.horizontal, 5).padding(.top, 2)
                     }
                     .frame(width: filled)
-                OwlMark(size: 26, blinks: true, bodyColor: StickerTone.indigo.fill, eyeColor: StickerTone.yellow.fill,
-                        reactsToTap: false)
+                OwlMark(size: 26, blinks: true, reactsToTap: false)
                     .offset(x: filled - 17, y: -9)
             }
             .frame(height: 12)

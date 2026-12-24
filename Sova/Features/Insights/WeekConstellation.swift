@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// How you've been doing, on a night sky: the share of rituals you kept, and
+/// The top of Insights, on a violet night sky: the share of rituals you kept, and
 /// the last seven days as a constellation. The more you did, the higher and
 /// bigger that day's star.
 struct WeekConstellation: View {
@@ -17,8 +17,8 @@ struct WeekConstellation: View {
     @State private var lit = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    static let height: CGFloat = 278
-    private let harmony = Harmony.night
+    static let height: CGFloat = 372
+    private let harmony = World.insights
 
     private var percent: Int { Int((kept * 100).rounded()) }
 
@@ -31,16 +31,17 @@ struct WeekConstellation: View {
 
     var body: some View {
         let shown: Bool = lit || reduceMotion
-        GeometryReader { geo in
-            let points = ConstellationArt.points(days.map(\.1), size: geo.size)
+        Poster(harmony: harmony, caption: String(localized: "Insights"),
+               headline: [hasHistory ? "\(percent)%" : String(localized: "First star.")], size: hasHistory ? 84 : 54,
+               detail: detail, height: Self.height) { size in
+            let points = ConstellationArt.points(days.map(\.1), size: size)
             ZStack(alignment: .topLeading) {
-                harmony.bg
                 Canvas { context, size in ConstellationArt.sky(in: context, size: size, harmony: harmony) }
                     .allowsHitTesting(false)
 
                 ConstellationLine(points: points)
                     .trim(from: 0, to: shown ? 1 : 0)
-                    .stroke(harmony.mute.opacity(0.55), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                    .stroke(harmony.pill, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
                     .animation(reduceMotion ? nil : .easeOut(duration: 0.9), value: shown)
 
                 ForEach(Array(days.enumerated()), id: \.offset) { index, item in
@@ -48,31 +49,19 @@ struct WeekConstellation: View {
                         star(count: item.1, isToday: index == days.count - 1, shown: shown, index: index)
                             .position(points[index])
                         Text(item.0.formatted(.dateTime.weekday(.narrow)))
-                            .font(.allo(size: 12, weight: .heavy, relativeTo: .caption2))
+                            .font(.allo(size: 14, weight: .heavy, relativeTo: .caption))
                             .foregroundStyle(index == days.count - 1 ? harmony.accent : harmony.mute)
-                            .position(x: points[index].x, y: Self.height - 18)
+                            .position(x: points[index].x, y: Self.height - Radius.sheet - 18)
                     }
                 }
 
-                SceneOwl(size: 48, happy: owlHappy, celebrate: secret, reactsToTap: false)
+                SceneOwl(size: 62, happy: owlHappy, celebrate: secret, reactsToTap: false)
                     .overlay { SparkleBurst(trigger: secret, radius: CGSize(width: 110, height: 90), count: 14) }
                     .contentShape(Rectangle().inset(by: -8))
                     .onTapGesture(perform: onOwl)
-                    .position(x: geo.size.width - 66, y: 58)
-
-                SceneTitle(caps: String(localized: "You kept"),
-                           headline: hasHistory ? "\(percent)%" : String(localized: "Your first star"),
-                           harmony: harmony, size: hasHistory ? 50 : 30) {
-                    Text(detail)
-                        .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .frame(width: geo.size.width * 0.56, alignment: .leading)
-                .padding(.leading, 20)
-                .padding(.top, 18)
+                    .position(x: size.width - 70, y: 74)
             }
         }
-        .sceneCard(height: Self.height)
         .onAppear { lit = true }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(hasHistory ? String(localized: "You kept \(percent)% of your rituals") : detail)
@@ -81,7 +70,7 @@ struct WeekConstellation: View {
 
     private func star(count: Int, isToday: Bool, shown: Bool, index: Int) -> some View {
         let peak: Int = max(days.map(\.1).max() ?? 1, 1)
-        let size: CGFloat = count == 0 ? 8 : 18 + 14 * CGFloat(count) / CGFloat(peak)
+        let size: CGFloat = count == 0 ? 10 : 24 + 16 * CGFloat(count) / CGFloat(peak)
         let color: Color = isToday ? harmony.accent : .white
         return ZStack {
             // A patch of sky, so the line stops short of the star.
@@ -95,10 +84,10 @@ struct WeekConstellation: View {
         .overlay {
             if count > 0 {
                 Text("\(count)")
-                    .font(.allo(size: 12, weight: .heavy, relativeTo: .caption2).monospacedDigit())
+                    .font(.allo(size: 14, weight: .heavy, relativeTo: .caption).monospacedDigit())
                     .foregroundStyle(isToday ? harmony.accent : harmony.ink)
                     .fixedSize()
-                    .offset(y: -size / 2 - 11)
+                    .offset(y: -size / 2 - 12)
             }
         }
         .scaleEffect(shown ? 1 : 0.6)
@@ -124,7 +113,7 @@ enum ConstellationArt {
     /// One star per day; the busiest sits highest.
     static func points(_ counts: [Int], size: CGSize) -> [CGPoint] {
         let peak = CGFloat(max(counts.max() ?? 1, 1))
-        let low = size.height - 62, high: CGFloat = 152
+        let low = size.height - Radius.sheet - 62, high: CGFloat = 222
         return counts.enumerated().map { index, count in
             CGPoint(x: World.column(index, width: size.width), y: low - (low - high) * CGFloat(count) / peak)
         }
@@ -134,20 +123,20 @@ enum ConstellationArt {
     static func sky(in context: GraphicsContext, size: CGSize, harmony: Harmony) {
         let w = size.width, h = size.height
         // A cradle moon, open at the top.
-        context.disc(CGPoint(x: w - 66, y: 66), 38, StickerTone.yellow.lip)
-        context.disc(CGPoint(x: w - 66, y: 48), 36, harmony.bg)
+        context.disc(CGPoint(x: w - 70, y: 84), 50, .white)
+        context.disc(CGPoint(x: w - 70, y: 60), 47, harmony.bg)
 
-        let dust: [(CGFloat, CGFloat, CGFloat)] = [(0.60, 30, 2), (0.93, 22, 1.6), (0.52, 108, 1.6), (0.68, 122, 2),
-                                                   (0.95, 128, 2), (0.05, 128, 1.6), (0.30, 134, 2)]
-        for (x, y, r) in dust { context.disc(CGPoint(x: w * x, y: y), r, harmony.mute.opacity(0.6)) }
+        for (x, y, r) in [(0.56, 40, 5), (0.93, 168, 6), (0.62, 150, 4)] as [(CGFloat, CGFloat, CGFloat)] {
+            context.sparkle(CGPoint(x: w * x, y: y), r * 1.6, harmony.pill)
+        }
 
         var ground = Path()
-        ground.move(to: CGPoint(x: 0, y: h - 34))
-        ground.addQuadCurve(to: CGPoint(x: w * 0.6, y: h - 36), control: CGPoint(x: w * 0.3, y: h - 50))
-        ground.addQuadCurve(to: CGPoint(x: w, y: h - 38), control: CGPoint(x: w * 0.82, y: h - 26))
+        ground.move(to: CGPoint(x: 0, y: h - 72))
+        ground.addQuadCurve(to: CGPoint(x: w * 0.6, y: h - 74), control: CGPoint(x: w * 0.3, y: h - 90))
+        ground.addQuadCurve(to: CGPoint(x: w, y: h - 76), control: CGPoint(x: w * 0.82, y: h - 62))
         ground.addLine(to: CGPoint(x: w, y: h))
         ground.addLine(to: CGPoint(x: 0, y: h))
         ground.closeSubpath()
-        context.fill(ground, with: .color(harmony.pill))
+        context.fill(ground, with: .color(harmony.top))
     }
 }

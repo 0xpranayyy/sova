@@ -5,10 +5,9 @@ import TipKit
 /// Every task, wherever it falls. Today only shows today; this is where
 /// everything else lives.
 ///
-/// Up top, the week ahead as a branch: a fruit per task on each day, with the
-/// owl perched on the day you're looking at. Tap a day to see just that one.
-/// Below, quick filters, then the tasks in
-/// groups: Overdue, Today, Tomorrow, the days ahead, Later and Someday.
+/// Up top, a folder per day with a sheet of paper for every task in it, and
+/// the owl on the day you're looking at. Tap one to see just that day. Below,
+/// quick filters, then the tasks in groups: Overdue, Today, Tomorrow, the days ahead, Later and Someday.
 struct TasksView: View {
     @Environment(AppRouter.self) private var router
     @Query private var open: [TaskItem]
@@ -40,19 +39,13 @@ struct TasksView: View {
 
         NavigationStack {
             List {
-                ScreenTitle(title: String(localized: "Tasks"), subtitle: subtitle(overdue: load.overdue)) {
-                    HStack(spacing: 8) {
-                        CircleAction(symbol: "magnifyingglass", label: String(localized: "Search")) { router.sheet = .search }
-                        CircleAction(symbol: "plus", label: String(localized: "New task")) { router.sheet = .newTask(nil) }
-                    }
-                }
-                .cardRow(top: 4, bottom: 14)
+                WeekFolders(load: load, selection: $focusDay, actions: [
+                    PosterAction(symbol: "magnifyingglass", label: String(localized: "Search")) { router.sheet = .search },
+                    PosterAction(symbol: "plus", label: String(localized: "New task")) { router.sheet = .newTask(nil) },
+                ])
+                .fullBleedRow()
 
-                if !open.isEmpty {
-                    WeekBranch(load: load, selection: $focusDay).cardRow(bottom: 18)
-                }
-
-                InlineAdd(day: focusDay).cardRow(bottom: 14)
+                InlineAdd(day: focusDay).cardRow(top: 10, bottom: 14)
 
                 TipView(TasksTabTip()).cardRow(bottom: 10)
 
@@ -98,7 +91,7 @@ struct TasksView: View {
             .scrollIndicators(.hidden)
             .environment(\.defaultMinListRowHeight, 0)
             .readableMargins()
-            .background { CanvasBackground() }
+            .posterPage(World.tasks.bg)
             .toolbarVisibility(.hidden, for: .navigationBar)
             .animation(.spring(response: 0.45, dampingFraction: 0.86), value: focusDay)
             .animation(.spring(response: 0.45, dampingFraction: 0.86), value: filter)
@@ -117,12 +110,6 @@ struct TasksView: View {
                 }
             }
         }
-    }
-
-    private func subtitle(overdue: Int) -> String {
-        if open.isEmpty { return String(localized: "All clear") }
-        if overdue > 0 { return String(localized: "\(open.count) open · \(overdue) overdue") }
-        return String(localized: "\(open.count) open")
     }
 
     private func row(_ task: TaskItem, overdue: Bool) -> some View {
@@ -244,7 +231,6 @@ private struct FilterChips: View {
                             .padding(.horizontal, 14)
                             .frame(height: 38)
                             .background(on ? filter.tone.fill : Color.surface, in: .capsule)
-                            .overlay(Capsule().strokeBorder(Color.hairline, lineWidth: on ? 0 : 1.5))
                         }
                         .buttonStyle(.pressable)
                         .accessibilityAddTraits(on ? .isSelected : [])
@@ -335,7 +321,7 @@ struct TaskGroup: Identifiable {
     }
 }
 
-/// A group's heading: a tilted sticker icon, the name, the date, a count,
+/// A group's heading: the name, the date, a count,
 /// and for overdue work, one tap to bring it all to today.
 private struct GroupHeader: View {
     let group: TaskGroup
@@ -359,10 +345,10 @@ private struct GroupHeader: View {
                 Button(action: onAction) {
                     Text(String(localized: "All to today"))
                         .font(.allo(size: 13, weight: .heavy, relativeTo: .footnote))
-                        .foregroundStyle(StickerTone.pink.onPage)
+                        .foregroundStyle(Color.navy)
                         .padding(.horizontal, 12)
                         .frame(height: 30)
-                        .background(StickerTone.pink.fill.opacity(0.35), in: .capsule)
+                        .background(StickerTone.pink.fill, in: .capsule)
                 }
                 .buttonStyle(.pressable)
             }
