@@ -59,6 +59,14 @@ struct TodayView: View {
         return all.last { unseen.contains($0.id) && $0.earned }
     }
 
+    /// One new badge opens straight away; several are waiting on Insights.
+    private func openNew(_ badge: Badge) {
+        guard BadgeBook.unseen.count == 1 else { return router.tab = .insights }
+        router.unlockedBadge = badge
+        BadgeBook.markSeen()
+        withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { router.newBadges = 0 }
+    }
+
     private func askForReviewIfDue(after delay: Duration = .seconds(2.5)) {
         guard ReviewPrompt.shouldAskAfterCelebration() else { return }
         Task {
@@ -114,7 +122,7 @@ struct TodayView: View {
                     .cardRow(top: 4, bottom: 10)
 
                 if router.newBadges > 0, let badge = newestBadge {
-                    NewStickerBanner(badge: badge) { router.tab = .insights }
+                    NewBadgeBanner(badge: badge) { openNew(badge) }
                         .cardRow(top: 4, bottom: 6)
                         .transition(.scale(scale: 0.95).combined(with: .opacity))
                 }

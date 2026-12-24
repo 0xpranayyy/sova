@@ -16,12 +16,12 @@ extension DistortionWavePalette {
     /// Sova's sticker colors, with a pink fringe ahead and a cyan one behind.
     static let sova = DistortionWavePalette(
         colors: [
-            DistortionWaveColor(255, 233, 77), DistortionWaveColor(77, 242, 176),
-            DistortionWaveColor(255, 92, 147), DistortionWaveColor(217, 206, 255),
-            DistortionWaveColor(61, 203, 255), DistortionWaveColor(255, 160, 58),
+            DistortionWaveColor(255, 210, 63), DistortionWaveColor(52, 199, 127),
+            DistortionWaveColor(255, 177, 208), DistortionWaveColor(165, 163, 255),
+            DistortionWaveColor(77, 179, 255), DistortionWaveColor(255, 107, 74),
         ],
-        ahead: DistortionWaveColor(255, 92, 147),
-        behind: DistortionWaveColor(61, 203, 255)
+        ahead: DistortionWaveColor(255, 177, 208),
+        behind: DistortionWaveColor(77, 179, 255)
     )
 }
 

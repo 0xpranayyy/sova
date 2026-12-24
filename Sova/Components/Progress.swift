@@ -35,34 +35,6 @@ struct ProgressLine: View {
     }
 }
 
-/// The day as chunky ticks, one per task or ritual.
-struct DaySegments: View {
-    var done: Int
-    var total: Int
-    var color: Color
-    var height: CGFloat = 14
-
-    var body: some View {
-        Group {
-            if total <= 24 {
-                HStack(spacing: 4) {
-                    ForEach(0..<max(total, 1), id: \.self) { index in
-                        Capsule()
-                            .fill(index < done ? color : color.opacity(0.14))
-                            .frame(height: height)
-                            .animation(.spring(response: 0.45, dampingFraction: 0.75).delay(Double(index) * 0.03), value: done)
-                    }
-                }
-            } else {
-                ProgressLine(progress: Double(done) / Double(total), color: color, height: height)
-            }
-        }
-        .accessibilityElement()
-        .accessibilityLabel("Today's progress")
-        .accessibilityValue("\(done) of \(total) done")
-    }
-}
-
 /// A goal's progress: one chunky segment per step, or a single bar.
 struct StepBar: View {
     var progress: Double

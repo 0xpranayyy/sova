@@ -83,15 +83,7 @@ struct InsightsView: View {
 
                     heatmap(index)
 
-                    BadgeShelf(badges: badges) { badge in
-                        if badge.earned {
-                            router.badgeCollection = (badges.filter(\.earned).count, badges.count)
-                            router.unlockedBadge = badge
-                        } else {
-                            Haptics.pop(0.4)
-                            router.show(Toast(message: String(localized: "🔒 \(badge.title): \(badge.howTo) (\(badge.progressText))")))
-                        }
-                    }
+                    BadgeShelf(badges: badges, streak: routines.map(\.streak).max() ?? 0)
                 }
                 .readableColumn()
                 .padding(.horizontal, 16)

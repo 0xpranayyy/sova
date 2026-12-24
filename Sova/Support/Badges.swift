@@ -1,10 +1,10 @@
 import Foundation
 
-/// A badge: a sticker of the owl in a costume, earned by doing things in
+/// A badge: a card of the owl in a costume, earned by doing things in
 /// Sova. Locked badges know how close you are.
 struct Badge: Identifiable, Equatable {
     let id: String
-    /// The sticker art in the asset catalog: "badge-<art>" and "badge-<art>-art".
+    /// The owl in its costume, in the asset catalog as "badge-<art>-art".
     let art: String
     let title: String
     let howTo: String
@@ -17,8 +17,10 @@ struct Badge: Identifiable, Equatable {
     /// "34 / 100", "5 / 7 days", "after 11 PM".
     let progressText: String
 
-    var sticker: String { "badge-\(art)" }
-    var silhouette: String { "badge-\(art)-art" }
+    var image: String { "badge-\(art)-art" }
+    /// How far to raise the owl on a card, as a share of its height, when it
+    /// holds something that would end up behind the label.
+    var lift: Double { ["goal": 0.13, "early": 0.1][id] ?? 0 }
 
     static func all(index: ActivityIndex, routines: [Routine], goals: [Goal], weekKept: Double) -> [Badge] {
         let streak = routines.map(\.streak).max() ?? 0
@@ -40,7 +42,7 @@ struct Badge: Identifiable, Equatable {
             Badge(id: "ten", art: "ten", title: String(localized: "Ten down"),
                   howTo: String(localized: "Finish 10 tasks."),
                   story: String(localized: "Ten tasks finished. The owl brought a balloon."),
-                  tone: .yellow, earned: done >= 10, progress: ten.0, progressText: ten.1),
+                  tone: .lime, earned: done >= 10, progress: ten.0, progressText: ten.1),
             Badge(id: "hundred", art: "hundred", title: String(localized: "Centurion"),
                   howTo: String(localized: "Finish 100 tasks."),
                   story: String(localized: "A hundred tasks. Wear the crown."),
@@ -48,7 +50,7 @@ struct Badge: Identifiable, Equatable {
             Badge(id: "week", art: "fire", title: String(localized: "On fire"),
                   howTo: String(localized: "Keep a 7-day streak."),
                   story: String(localized: "7 days in a row. The owl is genuinely impressed."),
-                  tone: .orange, earned: streak >= 7, progress: week.0, progressText: week.1),
+                  tone: .indigo, earned: streak >= 7, progress: week.0, progressText: week.1),
             Badge(id: "month", art: "moon", title: String(localized: "Moon cycle"),
                   howTo: String(localized: "Keep a 30-day streak."),
                   story: String(localized: "A whole moon of showing up. Rest easy."),

@@ -43,7 +43,7 @@ struct DayHeaderCard: View {
     let streak: Int
     var things: [DayThing] = []
     var actions: [PosterAction] = []
-    /// Off in onboarding, where it's a card rather than the top of the page.
+    /// Off where it's a card rather than the top of the page.
     var fullBleed = true
     /// Called with the owl's place on screen when the whole day is done.
     var onDayComplete: ((CGRect) -> Void)? = nil
@@ -108,12 +108,6 @@ struct DayHeaderCard: View {
     private static let spots: [(x: CGFloat, up: CGFloat, lean: Double)] =
         [(0.14, 74, -8), (0.345, 64, 7), (0.95, 82, 9), (0.5, 48, -4)]
 
-    /// A card never wears the owl's yellow or the sky's own color.
-    private static func tone(_ tone: StickerTone, on part: DayPart) -> StickerTone {
-        if tone == .yellow { return .lime }
-        return tone == part.tone ? .lilac : tone
-    }
-
     private func scene(part: DayPart, size: CGSize) -> some View {
         let edge: CGFloat = size.height - (fullBleed ? Radius.sheet : 0)
         return ZStack {
@@ -121,7 +115,7 @@ struct DayHeaderCard: View {
             ForEach(Array(things.prefix(Self.spots.count).enumerated()), id: \.element.id) { index, thing in
                 let spot = Self.spots[index]
                 let away: Bool = thing.done
-                Thing(symbol: thing.symbol, tone: Self.tone(thing.tone, on: part), width: 80)
+                Thing(symbol: thing.symbol, tone: thing.tone.beside(owlOn: part.tone), width: 80)
                     .rotationEffect(.degrees(away ? 0 : spot.lean))
                     .position(x: size.width * spot.x, y: edge - spot.up + 52 + (away ? 96 : 0))
                     .animation(reduceMotion ? nil : .spring(response: 0.5, dampingFraction: 0.75), value: away)

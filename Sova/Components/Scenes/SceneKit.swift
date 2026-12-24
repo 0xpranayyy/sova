@@ -176,6 +176,16 @@ extension View {
 
 // MARK: - Things
 
+extension StickerTone {
+    /// This color, or one that stands out where it wouldn't: never the owl's
+    /// yellow, and never the poster's own color.
+    func beside(owlOn poster: StickerTone) -> StickerTone {
+        if self == .yellow { return poster == .lime ? .cyan : .lime }
+        guard self == poster else { return self }
+        return poster == .lilac ? .cyan : .lilac
+    }
+}
+
 /// A flat little object that stands behind a panel: a task is a torn slip
 /// of paper, a ritual or a goal a card with its own symbol.
 struct Thing: View {

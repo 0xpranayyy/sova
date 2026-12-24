@@ -122,6 +122,8 @@
 ### The scenes
 Every tab opens on a `Poster`: one flat saturated color up to the top of the screen, a big sentence-case headline with a period, and real things standing behind the rounded sheet that slides over it. Today (`DayHeaderCard`) changes color with the time of day and shows what's left as slips and cards beside the owl; each one sinks behind the sheet when it's done. Tasks is a folder per day (`WeekFolders`), Rituals a garden (`RitualGarden`), Goals a mountain (`GoalSummit`), Insights a constellation (`WeekConstellation`). Shared pieces are in `Components/Scenes/SceneKit.swift`.
 
+Onboarding uses the same idea: the sheet stays and glides to each onboarding step's height while the poster changes color, the owl stays put, and each pick rises beside it. A badge rises from behind its sheet, with a burst only the first time.
+
 The look: navy ink on flat blocks (sky, coral, green, pink, yellow, violet), white cards on a pale blue page. No shadows, gradients, rings or tracked capitals. Only objects lean; cards and text stay straight. A scene plays once when it appears, then only the owl moves.
 
 ### The owner's rules

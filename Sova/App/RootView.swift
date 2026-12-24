@@ -109,8 +109,7 @@ struct MainTabView: View {
         }
         .modifier(BadgeWatcher())
         .fullScreenCover(item: $router.unlockedBadge) { badge in
-            BadgeUnlockView(badge: badge, collected: router.badgeCollection.earned,
-                            total: router.badgeCollection.total) {
+            BadgeUnlockView(badge: badge) {
                 router.unlockedBadge = nil
             }
         }

@@ -2,42 +2,31 @@ import SwiftUI
 import SwiftData
 
 enum OnboardingStep: Int, CaseIterable, Comparable {
-    case hello, pillars, name, rituals, goal, rhythm, theme, finish
+    case hello, pillars, name, rituals, goal, rhythm, finish
 
     static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }
 
-    // The accent step is skipped: the design uses Allo's full palette.
-    var next: OnboardingStep? {
-        let n = OnboardingStep(rawValue: rawValue + 1)
-        return n == .theme ? .finish : n
-    }
-    var previous: OnboardingStep? {
-        let p = OnboardingStep(rawValue: rawValue - 1)
-        return p == .theme ? .rhythm : p
-    }
+    var next: OnboardingStep? { OnboardingStep(rawValue: rawValue + 1) }
+    var previous: OnboardingStep? { OnboardingStep(rawValue: rawValue - 1) }
 
     /// The steps that show in the progress indicator.
     static let indicated: [OnboardingStep] = [.pillars, .name, .rituals, .goal, .rhythm]
 
-    /// Each step has its own sticker color: the glow behind it, the
-    /// progress bar and the end of its headline.
+    /// The first and last step belong to the owl; the rest ask something.
+    var isScene: Bool { self == .hello || self == .finish }
+
+    /// The poster's color. The last one is Today's, right now.
     var tone: StickerTone {
         switch self {
-        case .hello: .yellow
+        case .hello: .cyan
         case .pillars: .mint
         case .name: .lilac
         case .rituals: .orange
         case .goal: .pink
-        case .rhythm: .cyan
-        case .theme: .lime
-        case .finish: .yellow
+        case .rhythm: .indigo
+        case .finish: DayPart.current.tone
         }
     }
-}
-
-extension EnvironmentValues {
-    /// The current onboarding step's color, for headlines to pick up.
-    @Entry var onboardingTone: StickerTone = .indigo
 }
 
 struct OnboardingView: View {
@@ -63,17 +52,26 @@ struct OnboardingView: View {
     @State private var look = CGSize(width: 0, height: 0.4)
     /// Where the main button sits on screen: the welcome wave rises from it.
     @State private var launchFrame: CGRect = .zero
+    /// The practice task on the first question.
+    @State private var practiceDone = false
+    /// Taps on a ritual past the limit.
+    @State private var refused = 0
+    /// Bumped for each good answer: the owl hops.
+    @State private var hops = 0
     /// Which way the last step change went, so steps slide the right way.
     @State private var forward = true
     @Environment(WaveDirector.self) private var waves
 
-    private var theme: SovaTheme { SovaTheme(rawValue: themeRaw) ?? .ember }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var harmony: Harmony { .tone(step.tone) }
     private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var trimmedGoal: String { goalTitle.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var chosenRituals: [RitualOption] { RitualOption.all.filter { rituals.contains($0.id) } }
     /// The little owl in the top bar smiles once you've answered.
     private var owlHappy: Bool {
         switch step {
+        case .pillars: practiceDone
         case .name: !trimmedName.isEmpty
         case .rituals: !rituals.isEmpty
         case .goal: !trimmedGoal.isEmpty
@@ -84,44 +82,25 @@ struct OnboardingView: View {
 
     var body: some View {
         GeometryReader { geo in
-            ZStack {
-                OnboardingBackdrop(step: step, theme: theme)
-
-                VStack(spacing: 0) {
-                    topBar
-                        .padding(.horizontal, 24)
-                        .frame(height: 56)
-
-                    ZStack {
-                        stepView
-                            .id(step)
-                            .environment(\.onboardingTone, step.tone)
-                            .transition(.asymmetric(
-                                insertion: .move(edge: forward ? .trailing : .leading)
-                                    .combined(with: .opacity).combined(with: .scale(scale: 0.96)),
-                                removal: .move(edge: forward ? .leading : .trailing)
-                                    .combined(with: .opacity).combined(with: .scale(scale: 0.96))
-                            ))
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    .clipped()
-
-                    bottomBar
-                }
-                // On iPad the steps stay a comfortable column in the middle,
-                // while the glow fills the whole screen.
-                .readableColumn(620)
+            // Small screens, and any screen with the keyboard up.
+            let compact: Bool = step == .name || geo.size.height < 640
+            VStack(spacing: 0) {
+                topBar
+                ZStack(alignment: .bottom) { poster(compact: compact) }
+                sheet
             }
+            .background(harmony.bg.ignoresSafeArea())
+            .animation(.spring(response: 0.45, dampingFraction: 0.9), value: compact)
             .simultaneousGesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { value in
                         guard step == .hello else { return }
                         let dx = (value.location.x - geo.size.width / 2) / (geo.size.width / 2)
-                        let dy = (value.location.y - geo.size.height * 0.28) / (geo.size.height / 2)
+                        let dy = (value.location.y - geo.size.height * 0.5) / (geo.size.height / 2)
                         look = CGSize(width: max(-1, min(1, dx)), height: max(-1, min(1, dy)))
                     }
                     .onEnded { value in
-                        look = CGSize(width: 0, height: 0.4)
+                        look = .zero
                         // Swipe right to go back, like a navigation stack.
                         if step > .hello, step < .finish,
                            value.translation.width > 90, abs(value.translation.height) < 70 {
@@ -134,47 +113,216 @@ struct OnboardingView: View {
         .sovaFeedback(.selection, trigger: step)
         // Replaying the welcome keeps the name you already gave.
         .onAppear { if name.isEmpty { name = userName } }
+        .onChange(of: owlHappy) { _, happy in if happy { hops += 1 } }
     }
 
-    // MARK: Pieces
+    // MARK: The poster
+
+    private var topBar: some View {
+        let indicated = OnboardingStep.indicated
+        return HStack(spacing: 14) {
+            if let position = indicated.firstIndex(of: step) {
+                CircleAction(symbol: "chevron.left", label: String(localized: "Back"), inverted: harmony.isDark, action: back)
+                    .transition(.opacity)
+                StepTrack(position: position, count: indicated.count, harmony: harmony)
+                    .transition(.opacity)
+            }
+        }
+        .padding(.horizontal, 24)
+        .frame(maxWidth: 620)
+        .frame(height: step.isScene ? 12 : 56)
+    }
+
+    private var slide: AnyTransition {
+        guard !reduceMotion else { return .opacity }
+        return .asymmetric(insertion: .move(edge: forward ? .trailing : .leading).combined(with: .opacity),
+                           removal: .move(edge: forward ? .leading : .trailing).combined(with: .opacity))
+    }
+
+    @ViewBuilder
+    private func poster(compact: Bool) -> some View {
+        if step.isScene {
+            scene
+                .id(step)
+                .transition(slide)
+        } else {
+            StepHeader(headline: headline, detail: detail, harmony: harmony, compact: compact)
+                .id(step)
+                .transition(slide)
+                .overlay(alignment: .bottom) { crowd(compact: compact) }
+        }
+    }
+
+    /// Your picks and the owl, standing behind the sheet.
+    private func crowd(compact: Bool) -> some View {
+        HStack(alignment: .bottom, spacing: -6) {
+            if !compact {
+                ForEach(Array(things.enumerated()), id: \.element.id) { index, thing in
+                    StepThingView(thing: thing, poster: step.tone)
+                        .rotationEffect(.degrees(index.isMultiple(of: 2) ? -7 : 6))
+                        .transition(.offset(y: 90))
+                }
+            }
+            Spacer(minLength: 0)
+            OwlMark(size: 104, happy: owlHappy, celebrate: hops)
+                .offset(y: 32)
+        }
+        .padding(.leading, 26)
+        .padding(.trailing, 10)
+        .frame(maxWidth: 620)
+        .offset(y: 26)
+        .animation(reduceMotion ? nil : .spring(response: 0.5, dampingFraction: 0.68), value: things)
+        .accessibilityHidden(true)
+    }
+
+    private var things: [StepThing] {
+        switch step {
+        case .pillars:
+            // The task slips away once it's ticked.
+            (practiceDone ? [] : [.paper("task")])
+                + [.card("ritual", symbol: "pencil.and.scribble", tone: .cyan), .card("goal", symbol: "flag.fill", tone: .pink)]
+        case .rituals:
+            chosenRituals.map { .card($0.id, symbol: $0.symbol, tone: StickerTone($0.accent)) }
+        case .goal:
+            trimmedGoal.isEmpty ? [] : [goalThing]
+        case .rhythm:
+            (morningOn ? [.clock("morning", morning)] : []) + (eveningOn ? [.clock("evening", evening)] : [])
+        case .hello, .name, .finish:
+            []
+        }
+    }
+
+    private var goalThing: StepThing {
+        let picked = GoalSuggestion.all.first { $0.title == trimmedGoal }
+        return .card("goal", symbol: picked?.symbol ?? "flag.fill", tone: picked?.tone ?? .cyan)
+    }
+
+    private var headline: String {
+        switch step {
+        case .pillars: String(localized: "Three kinds\nof things.")
+        case .name: String(localized: "What should\nI call you?")
+        case .rituals: String(localized: "Pick your\nrituals.")
+        case .goal: String(localized: "One goal for\nthis season.")
+        case .rhythm: String(localized: "A little nudge,\ntwice a day.")
+        case .hello: String(localized: "Hi, I'm\nSova.")
+        case .finish: trimmedName.isEmpty ? String(localized: "You're\nall set.")
+                                          : String(localized: "All set,\n\(trimmedName).")
+        }
+    }
+
+    private var detail: String {
+        switch step {
+        case .pillars: String(localized: "Try it: tick off the task.")
+        case .name: String(localized: "Only for your greeting. It stays on this device.")
+        case .rituals:
+            if rituals.isEmpty { String(localized: "Up to \(PlusGate.starterRituals) to start with.") }
+            else if rituals.count < PlusGate.starterRituals { String(localized: "\(rituals.count) of \(PlusGate.starterRituals) picked.") }
+            else { String(localized: "That's plenty to start. Tap one to swap it.") }
+        case .goal: String(localized: "You get 90 days. No rush.")
+        case .rhythm: String(localized: "Your top three, every morning.")
+        case .hello, .finish: ""
+        }
+    }
+
+    /// The first and last step: a huge owl with your things around it.
+    private var scene: some View {
+        let isHello: Bool = step == .hello
+        return VStack(alignment: .leading, spacing: 0) {
+            Text(headline)
+                .font(.hero(64, weight: .heavy))
+                .tracking(-3)
+                .lineSpacing(-10)
+                .lineLimit(2)
+                .minimumScaleFactor(0.5)
+                .foregroundStyle(harmony.ink)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.horizontal, 24)
+                .padding(.top, 12)
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            GeometryReader { geo in
+                let w: CGFloat = geo.size.width, h: CGFloat = geo.size.height
+                let owl: CGFloat = min(w * 0.62, h * 0.95, 300)
+                let around: [StepThing] = isHello ? Self.welcome : finishThings
+                ZStack {
+                    DayScene(part: isHello ? .morning : DayPart.current, edge: h + 20)
+                    ForEach(Array(around.prefix(4).enumerated()), id: \.element.id) { index, thing in
+                        let spot = Self.spots[index]
+                        StepThingView(thing: thing, poster: step.tone, width: owl * 0.4)
+                            .rotationEffect(.degrees(spot.lean))
+                            .position(x: w / 2 + owl * spot.x, y: h - owl * spot.up)
+                    }
+                    OwlMark(size: owl, look: isHello ? look : .zero, happy: !isHello, celebrate: hops)
+                        // In up to its cheeks.
+                        .position(x: w / 2, y: h - owl * 0.26)
+                    SparkleBurst(trigger: isHello ? 0 : hops, radius: CGSize(width: owl * 0.8, height: owl * 0.6), count: 16)
+                        .position(x: w / 2, y: h - owl * 0.4)
+                }
+            }
+            .frame(minHeight: 120)
+            .accessibilityElement()
+            .accessibilityLabel(String(localized: "Sova the owl"))
+        }
+        .frame(maxWidth: 620, maxHeight: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity)
+        .task {
+            guard step == .finish else { return }
+            try? await Task.sleep(for: .milliseconds(500))
+            hops += 1
+            Haptics.celebrate()
+        }
+    }
+
+    /// Where things stand around the big owl, in owl widths.
+    private static let spots: [(x: CGFloat, up: CGFloat, lean: Double)] =
+        [(-0.6, 0.26, -10), (0.6, 0.28, 10), (-0.46, 0.68, -14), (0.46, 0.7, 14)]
+
+    private static let welcome: [StepThing] = [
+        .paper("task"), .card("ritual", symbol: "figure.walk", tone: .orange),
+        .card("goal", symbol: "flag.fill", tone: .pink), .paper("list"),
+    ]
+
+    private var finishThings: [StepThing] {
+        let picks: [StepThing] = chosenRituals.map { .card($0.id, symbol: $0.symbol, tone: StickerTone($0.accent)) }
+            + (trimmedGoal.isEmpty ? [] : [goalThing])
+        return picks.isEmpty ? [.paper("task"), .paper("list")] : picks
+    }
+
+    // MARK: The sheet
+
+    private var sheet: some View {
+        VStack(spacing: 0) {
+            ZStack(alignment: .top) {
+                stepView
+                    .id(step)
+                    .transition(slide)
+            }
+            bottomBar
+        }
+        .frame(maxWidth: .infinity)
+        .background {
+            UnevenRoundedRectangle(topLeadingRadius: Radius.sheet, topTrailingRadius: Radius.sheet, style: .continuous)
+                .fill(Color.canvas)
+                .ignoresSafeArea(edges: .bottom)
+        }
+        .clipShape(SheetClip())
+    }
 
     @ViewBuilder
     private var stepView: some View {
         switch step {
-        case .hello: HelloStep(look: look)
-        case .pillars: PillarsStep()
+        case .hello:
+            StepWords(text: String(localized: "I'll help you plan your day, keep your rituals and reach your goals."))
+                .modifier(ScenePage())
+        case .pillars: PillarsStep(taskDone: $practiceDone)
         case .name: NameStep(name: $name, onSubmit: primaryAction)
-        case .rituals: RitualsStep(selection: $rituals)
+        case .rituals: RitualsStep(selection: $rituals, refused: $refused)
         case .goal: GoalStep(title: $goalTitle, onSubmit: primaryAction)
         case .rhythm: RhythmStep(name: trimmedName, morningOn: $morningOn, morning: $morning,
                                  eveningOn: $eveningOn, evening: $evening)
-        case .theme: ThemeStep(themeRaw: $themeRaw, name: trimmedName, rituals: chosenRituals, goalTitle: trimmedGoal)
-        case .finish: FinishStep(name: trimmedName, ritualCount: rituals.count, goalTitle: trimmedGoal,
-                                 remindersOn: remindersGranted, theme: theme)
+        case .finish:
+            FinishStep(ritualCount: rituals.count, goalTitle: trimmedGoal, remindersOn: remindersGranted)
+                .modifier(ScenePage())
         }
-    }
-
-    private var topBar: some View {
-        let indicated = OnboardingStep.indicated
-        let position = indicated.firstIndex(of: step) ?? 0
-        return HStack(spacing: 14) {
-            if indicated.contains(step) {
-                CircleAction(symbol: "chevron.left", label: String(localized: "Back"), action: back)
-                    .transition(.opacity.combined(with: .scale(scale: 0.8)))
-                StepTrack(value: Double(position + 1) / Double(indicated.count))
-                    .accessibilityElement()
-                    .accessibilityLabel("Step \(position + 1) of \(indicated.count)")
-                    .transition(.opacity)
-                OwlMark(size: 32, happy: owlHappy, bodyColor: Color.owlBody,
-                        eyeColor: Color.owlEye, pupilColor: Color.owlBody,
-                        bellyColor: Color.owlBelly, reactsToTap: false)
-                    .accessibilityHidden(true)
-                    .transition(.opacity.combined(with: .scale(scale: 0.6)))
-            } else {
-                Spacer(minLength: 0)
-            }
-        }
-        .animation(.spring(response: 0.5, dampingFraction: 0.85), value: step)
     }
 
     private var primaryTitle: String {
@@ -191,7 +339,7 @@ struct OnboardingView: View {
     }
 
     private var bottomBar: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 4) {
             Button(action: primaryAction) {
                 HStack(spacing: 8) {
                     Text(primaryTitle)
@@ -214,15 +362,17 @@ struct OnboardingView: View {
                     eveningOn = false
                     advance()
                 }
-                .font(.allo(.subheadline, .medium))
-                .foregroundStyle(Color.inkSecondary)
-                .frame(minHeight: 32)
+                .font(.allo(size: 17, weight: .heavy, relativeTo: .headline))
+                .foregroundStyle(Color.ink)
+                .frame(maxWidth: .infinity, minHeight: 46)
+                .contentShape(.rect)
                 .transition(.opacity)
             }
-
         }
-        .padding(.horizontal, 24)
-        .padding(.bottom, 12)
+        .padding(.horizontal, 20)
+        .padding(.top, 8)
+        .padding(.bottom, 10)
+        .frame(maxWidth: 612)
         .animation(.smooth(duration: 0.35), value: step)
     }
 
@@ -265,7 +415,7 @@ struct OnboardingView: View {
 
     private func finish() {
         userName = trimmedName
-        StarterContent.install(rituals: chosenRituals, goalTitle: trimmedGoal, theme: theme, in: context)
+        StarterContent.install(rituals: chosenRituals, goalTitle: trimmedGoal, theme: SovaTheme(rawValue: themeRaw) ?? .ember, in: context)
         // A wave in Sova's colors rises from the button and lands on Today.
         // The real Today is switched in underneath straight away; the wave
         // is only a cover over it that clears itself.
@@ -280,73 +430,24 @@ struct OnboardingView: View {
     }
 }
 
-/// Warm paper behind every step, with a big soft glow in the step's color
-/// that drifts and changes color as you move through the steps.
-struct OnboardingBackdrop: View {
-    var step: OnboardingStep
-    var theme: SovaTheme
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        // One calm canvas for every step: the content carries the color.
-        CanvasBackground()
-            .ignoresSafeArea()
-            .accessibilityHidden(true)
-    }
-}
-
-/// The progress bar: a chunky track that fills in the step's color, with
-/// the owl riding along the end of it.
-struct OwlProgress: View {
-    var value: Double
-    var tone: StickerTone
-
-    var body: some View {
-        GeometryReader { geo in
-            let w = geo.size.width
-            let filled = max(18, w * value)
-            ZStack(alignment: .leading) {
-                Capsule().fill(Color.ink.opacity(0.08))
-                Capsule()
-                    .fill(tone.fill)
-                    .overlay(alignment: .top) {
-                        Capsule().fill(Color.white.opacity(0.45)).frame(height: 3).padding(.horizontal, 5).padding(.top, 2)
-                    }
-                    .frame(width: filled)
-                OwlMark(size: 26, blinks: true, reactsToTap: false)
-                    .offset(x: filled - 17, y: -9)
-            }
-            .frame(height: 12)
-            .frame(maxHeight: .infinity)
-        }
-        .frame(height: 30)
-        .animation(.spring(response: 0.6, dampingFraction: 0.72), value: value)
-        .animation(.easeInOut(duration: 0.5), value: tone)
-    }
-}
-
-/// Staggered entrance: each line arrives a beat after the last.
-struct Reveal: ViewModifier {
-    let index: Int
-    @State private var shown = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
+/// The welcome and the last step: no scrolling, just the words.
+private struct ScenePage: ViewModifier {
     func body(content: Content) -> some View {
         content
-            .opacity(shown ? 1 : 0)
-            .offset(y: shown || reduceMotion ? 0 : 20)
-            .blur(radius: shown || reduceMotion ? 0 : 8)
-            .onAppear {
-                withAnimation(.spring(response: 0.75, dampingFraction: 0.86).delay(0.1 + Double(index) * 0.075)) {
-                    shown = true
-                }
-            }
+            .readableColumn(572)
+            .padding(.horizontal, 22)
+            .padding(.top, 28)
+            .padding(.bottom, 14)
     }
 }
 
-extension View {
-    func reveal(_ index: Int) -> some View { modifier(Reveal(index: index)) }
+/// Keeps scrolling content inside the sheet's rounded top, but lets the
+/// sheet itself run on under the home indicator.
+private struct SheetClip: Shape {
+    func path(in rect: CGRect) -> Path {
+        UnevenRoundedRectangle(topLeadingRadius: Radius.sheet, topTrailingRadius: Radius.sheet, style: .continuous)
+            .path(in: CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height + 400))
+    }
 }
 
 #Preview {

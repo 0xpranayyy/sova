@@ -88,6 +88,7 @@ Give a goal a deadline, break it into steps and link tasks to it. Every step you
 | **Rituals** | Weekday schedules, morning / afternoon / evening / anytime groups, 🔥 streaks and a garden that grows a flower for every full day |
 | **Goals** | Every goal as a flag climbing one mountain, deadlines, numbered steps, linked tasks, a big percentage and archiving |
 | **Insights** | Your week as a constellation, a 17-week activity calendar and which rituals you keep most |
+| **Badges** | Nine cards of the owl in costume to collect. Each opens on its own poster with what it takes, how close you are, and a designed image to share |
 | **Editors** | Every task, ritual and goal is made on a live sticker preview, with quick choices instead of form rows |
 | **Widgets** | Today, **My Day** (large, with tasks and rituals you tick right there), Rituals and Lock Screen |
 | **Siri** | "Add a task in Sova", "Tick off a ritual in Sova", "Show my day in Sova", plus Shortcuts |
@@ -109,23 +110,24 @@ Every widget reads well on tinted and clear Home Screens and on StandBy.
 
 ## Design
 
-Bold, warm and colorful, built on the palette and typeface of [Allo](https://allo.joshpuckett.me/).
+Flat, bold and colorful, set in the typeface of [Allo](https://allo.joshpuckett.me/).
 
 <table>
 <tr>
-<td align="center"><img src="https://img.shields.io/badge/-%20%20%20%20%20%20-FFE94D?style=flat-square" alt=""><br><sub><b>Yellow</b><br><code>FFE94D</code></sub></td>
-<td align="center"><img src="https://img.shields.io/badge/-%20%20%20%20%20%20-4DF2B0?style=flat-square" alt=""><br><sub><b>Mint</b><br><code>4DF2B0</code></sub></td>
-<td align="center"><img src="https://img.shields.io/badge/-%20%20%20%20%20%20-D9CEFF?style=flat-square" alt=""><br><sub><b>Lilac</b><br><code>D9CEFF</code></sub></td>
-<td align="center"><img src="https://img.shields.io/badge/-%20%20%20%20%20%20-FF5C93?style=flat-square" alt=""><br><sub><b>Pink</b><br><code>FF5C93</code></sub></td>
-<td align="center"><img src="https://img.shields.io/badge/-%20%20%20%20%20%20-FFA03A?style=flat-square" alt=""><br><sub><b>Orange</b><br><code>FFA03A</code></sub></td>
-<td align="center"><img src="https://img.shields.io/badge/-%20%20%20%20%20%20-3DCBFF?style=flat-square" alt=""><br><sub><b>Cyan</b><br><code>3DCBFF</code></sub></td>
-<td align="center"><img src="https://img.shields.io/badge/-%20%20%20%20%20%20-C2F53A?style=flat-square" alt=""><br><sub><b>Lime</b><br><code>C2F53A</code></sub></td>
-<td align="center"><img src="https://img.shields.io/badge/-%20%20%20%20%20%20-2B1677?style=flat-square" alt=""><br><sub><b>Indigo</b><br><code>2B1677</code></sub></td>
+<td align="center"><img src="https://img.shields.io/badge/-%20%20%20%20%20%20-FFD23F?style=flat-square" alt=""><br><sub><b>Yellow</b><br><code>FFD23F</code></sub></td>
+<td align="center"><img src="https://img.shields.io/badge/-%20%20%20%20%20%20-34C77F?style=flat-square" alt=""><br><sub><b>Green</b><br><code>34C77F</code></sub></td>
+<td align="center"><img src="https://img.shields.io/badge/-%20%20%20%20%20%20-A5A3FF?style=flat-square" alt=""><br><sub><b>Lilac</b><br><code>A5A3FF</code></sub></td>
+<td align="center"><img src="https://img.shields.io/badge/-%20%20%20%20%20%20-FFB1D0?style=flat-square" alt=""><br><sub><b>Pink</b><br><code>FFB1D0</code></sub></td>
+<td align="center"><img src="https://img.shields.io/badge/-%20%20%20%20%20%20-FF6B4A?style=flat-square" alt=""><br><sub><b>Coral</b><br><code>FF6B4A</code></sub></td>
+<td align="center"><img src="https://img.shields.io/badge/-%20%20%20%20%20%20-4DB3FF?style=flat-square" alt=""><br><sub><b>Sky</b><br><code>4DB3FF</code></sub></td>
+<td align="center"><img src="https://img.shields.io/badge/-%20%20%20%20%20%20-B9E34F?style=flat-square" alt=""><br><sub><b>Lime</b><br><code>B9E34F</code></sub></td>
+<td align="center"><img src="https://img.shields.io/badge/-%20%20%20%20%20%20-0A1C38?style=flat-square" alt=""><br><sub><b>Navy</b><br><code>0A1C38</code></sub></td>
 </tr>
 </table>
 
-- **Flat sticker blocks.** Each color sits on a near-white page, with text in a deep shade of the same color, so every block reads as one piece.
-- **Allo, set big.** Heavy titles that end with a period (*Today.* *Goals.* *Rituals.*), small caps labels with open tracking, and big heavy numbers.
+- **Flat posters.** Every tab and every onboarding step opens on one solid color with navy text. No shadows, gradients or outlines.
+- **Things tucked behind things.** The owl, your tasks, rituals and goals stand behind a rounded sheet, and move when something changes.
+- **Allo, set big.** Heavy sentence-case titles that end with a period, and big heavy numbers.
 - **Big, friendly buttons.** 60-point rounded blocks with heavy text, and checkboxes in the color of their ritual.
 - **The owl.** Belly, wings, orange feet and pink cheeks. It blinks, glances around, follows your finger and smiles when your day is done. At night it becomes a glowing yellow owl on deep indigo.
 - **Liquid Glass** only where Apple puts it: the tab bar, sheets and the Undo bar.
@@ -170,12 +172,12 @@ Tiny tones made in code, with no audio files: a rising ding when you check somet
 <summary><b>Onboarding</b></summary>
 <br>
 
-1. **Welcome.** The owl on an indigo stage, with stickers of a Sova day popping in around it.
+1. **Welcome.** A huge owl whose eyes follow your finger, holding a day's worth of things.
 2. **How it works.** Tasks, rituals and goals, with a live task you can tick.
-3. **Your name.** The owl asks in a speech bubble and smiles when you answer.
-4. **Rituals.** Pick up to three; each becomes a real ritual.
+3. **Your name.** Your own Today greets you by name as you type.
+4. **Rituals.** Pick up to three; each pops up beside the owl and becomes a real ritual.
 5. **A goal.** Write your own or pick a suggestion.
-6. **Reminders.** A preview of the real notification, then morning and evening times.
+6. **Reminders.** Morning and evening times on two live clocks, and a preview of the real notification.
 7. **All set.** Your rituals, reminders and goal, with the owl celebrating.
 
 Onboarding creates only what you choose. There's no sample data. After that, TipKit teaches quick capture and swiping.

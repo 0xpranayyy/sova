@@ -7,7 +7,7 @@ enum BadgeShareFormat: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .story: String(localized: "New badge")
-        case .book: String(localized: "Sticker book")
+        case .book: String(localized: "My badges")
         }
     }
 }
@@ -41,9 +41,9 @@ struct BadgeShareSheet: View {
                 .pickerStyle(.segmented)
 
                 card
+                    .environment(\.colorScheme, .light)
                     .scaleEffect(0.72)
                     .frame(width: 360 * 0.72, height: 640 * 0.72)
-                    .shadow(color: Color.night.opacity(0.2), radius: 20, y: 12)
                     .animation(.smooth(duration: 0.3), value: format)
 
                 Spacer(minLength: 0)
@@ -93,8 +93,8 @@ struct BadgeShareSheet: View {
 
 // MARK: - The designs (drawn at 360 × 640 points)
 
-/// The unlock scene as a story: sunburst, confetti, the sticker, your name
-/// and collection, and an App Store tag.
+/// The badge's own poster: its name, the owl standing behind the sheet, how
+/// many you have, and an App Store tag.
 struct StoryShareCard: View {
     let badge: Badge
     let name: String
@@ -102,66 +102,55 @@ struct StoryShareCard: View {
     let total: Int
 
     var body: some View {
-        ZStack {
-            StickerTone.indigo.fill
-            ShareRays(color: Color.white.opacity(0.05), center: UnitPoint(x: 0.5, y: 0.39))
-            Confetti()
-            VStack(spacing: 0) {
-                ShareHeader(dark: true)
-                Text("★ " + String(localized: "NEW BADGE") + " ★")
-                    .font(.allo(size: 12, weight: .heavy))
-                    .tracking(1)
-                    .foregroundStyle(StickerTone.yellow.deep)
-                    .padding(.horizontal, 13)
-                    .padding(.vertical, 6)
-                    .background(StickerTone.yellow.fill, in: .capsule)
-                    .rotationEffect(.degrees(-3))
-                    .padding(.top, 24)
-                Image(badge.sticker)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 214, height: 214)
-                    .rotationEffect(.degrees(-6))
-                    .shadow(color: .black.opacity(0.3), radius: 18, y: 10)
-                    .padding(.top, 14)
-                Text("\(badge.title)\(Text(".").foregroundStyle(StickerTone.yellow.fill))")
-                    .font(.hero(44, weight: .heavy))
-                    .tracking(-2)
-                    .foregroundStyle(.white)
+        let harmony = Harmony.tone(badge.tone)
+        ZStack(alignment: .top) {
+            harmony.bg
+            ZStack {
+                Circle().fill(harmony.pill).frame(width: 330, height: 330)
+                BadgeOwl(badge: badge).frame(width: 288).offset(y: -112)
+            }
+            .position(x: 180, y: 492)
+            VStack(alignment: .leading, spacing: 0) {
+                ShareHeader(ink: harmony.ink)
+                Text(badge.title + ".")
+                    .font(.hero(50, weight: .heavy))
+                    .tracking(-2.3)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
-                    .padding(.top, 14)
+                    .padding(.top, 20)
                 Text(badge.story)
-                    .font(.allo(size: 15, weight: .bold))
-                    .foregroundStyle(Color.white.opacity(0.72))
-                    .multilineTextAlignment(.center)
+                    .font(.allo(size: 16, weight: .semibold))
+                    .foregroundStyle(harmony.mute)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 34)
-                    .padding(.top, 6)
-                HStack(spacing: 4) {
-                    ForEach(0..<total, id: \.self) { index in
-                        Capsule()
-                            .fill(index < collected ? StickerTone.yellow.fill : Color.white.opacity(0.2))
-                            .frame(width: index < collected ? 18 : 7, height: 7)
-                    }
-                }
-                .padding(.top, 16)
-                Text(name.isEmpty ? String(localized: "\(collected) of \(total) stickers collected")
-                                  : String(localized: "\(name) · \(collected) of \(total) stickers collected"))
-                    .font(.allo(size: 12, weight: .heavy))
-                    .foregroundStyle(Color.white.opacity(0.55))
-                    .padding(.top, 8)
-                Spacer(minLength: 0)
-                AppStoreTag(title: String(localized: "Plan your day with Sova"), dark: false)
+                    .padding(.top, 2)
             }
-            .padding(18)
+            .foregroundStyle(harmony.ink)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(22)
+            VStack(alignment: .leading, spacing: 12) {
+                Text(name.isEmpty ? String(localized: "\(collected) of \(total) badges collected")
+                                  : String(localized: "\(name) has \(collected) of \(total) badges"))
+                    .font(.allo(size: 17, weight: .heavy))
+                    .tracking(-0.3)
+                    .foregroundStyle(Color.navy)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .padding(.horizontal, 4)
+                AppStoreTag(title: String(localized: "Plan your day with Sova"))
+            }
+            .padding(.horizontal, 18)
+            .padding(.top, 22)
+            .padding(.bottom, 18)
+            .background(Color.canvas, in: UnevenRoundedRectangle(topLeadingRadius: 34, topTrailingRadius: 34, style: .continuous))
+            .frame(maxHeight: .infinity, alignment: .bottom)
         }
         .frame(width: 360, height: 640)
         .clipShape(.rect(cornerRadius: 26, style: .continuous))
+        .dynamicTypeSize(.large)
     }
 }
 
-/// The whole collection on a dotted page, with the rest as "?".
+/// The whole collection as cards.
 struct BookShareCard: View {
     let badges: [Badge]
     let name: String
@@ -170,86 +159,50 @@ struct BookShareCard: View {
     var body: some View {
         let earned = badges.filter(\.earned).count
         VStack(alignment: .leading, spacing: 0) {
-            ShareHeader(dark: false)
-            Text.marked(name.isEmpty ? String(localized: "My\n*sticker book*.")
-                                     : String(localized: "\(name)'s\n*sticker book*."))
-                .font(.hero(40, weight: .heavy))
-                .tracking(-1.8)
-                .foregroundStyle(Color(hex: 0x15102E))
-                .textRenderer(MarkerRenderer(color: StickerTone.yellow.fill))
-                .lineLimit(2)
-                .minimumScaleFactor(0.6)
-                .padding(.top, 26)
-            Text(streak > 1 ? String(localized: "\(earned) of \(badges.count) collected · 🔥 \(streak)-day streak")
+            ShareHeader(ink: Color.navy)
+            Text(name.isEmpty ? String(localized: "My badges.") : String(localized: "\(name)'s badges."))
+                .font(.hero(44, weight: .heavy))
+                .tracking(-2)
+                .foregroundStyle(Color.navy)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .padding(.top, 12)
+            Text(streak > 1 ? String(localized: "\(earned) of \(badges.count) collected · \(streak)-day streak")
                             : String(localized: "\(earned) of \(badges.count) collected"))
-                .font(.allo(size: 13, weight: .heavy))
-                .foregroundStyle(Color(hex: 0x15102E).opacity(0.5))
-                .padding(.top, 8)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 3), spacing: 14) {
-                ForEach(Array(badges.enumerated()), id: \.element.id) { position, badge in
-                    if badge.earned {
-                        Image(badge.sticker)
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 88, height: 88)
-                            .rotationEffect(.degrees([-7.0, 5, -3, 6, -5, 4, -6, 3, -4][position % 9]))
-                            .shadow(color: Color(hex: 0x120840).opacity(0.18), radius: 6, y: 4)
-                    } else {
-                        Circle()
-                            .strokeBorder(Color(hex: 0x15102E).opacity(0.15), style: StrokeStyle(lineWidth: 2, dash: [5, 5]))
-                            .frame(width: 88, height: 88)
-                            .overlay {
-                                Text("?").font(.hero(26, weight: .heavy))
-                                    .foregroundStyle(Color(hex: 0x15102E).opacity(0.15))
-                            }
-                    }
-                }
+                .font(.allo(size: 15, weight: .semibold))
+                .foregroundStyle(Color.navy.opacity(0.7))
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 7), count: 3), spacing: 7) {
+                ForEach(badges) { BadgeCard(badge: $0, height: 128) }
             }
-            .padding(.top, 22)
+            .padding(.top, 14)
             Spacer(minLength: 0)
-            AppStoreTag(title: String(localized: "Collect them with Sova"), dark: true)
+            AppStoreTag(title: String(localized: "Collect them with Sova"))
         }
         .padding(18)
         .frame(width: 360, height: 640, alignment: .topLeading)
-        .background {
-            ZStack {
-                Color(hex: 0xFFFDF6)
-                Canvas { context, size in
-                    var y: CGFloat = 8
-                    while y < size.height {
-                        var x: CGFloat = 8
-                        while x < size.width {
-                            context.fill(Path(ellipseIn: CGRect(x: x - 1.1, y: y - 1.1, width: 2.2, height: 2.2)),
-                                         with: .color(Color(hex: 0x15102E).opacity(0.07)))
-                            x += 16
-                        }
-                        y += 16
-                    }
-                }
-            }
-        }
+        .background(Color.canvas)
         .clipShape(.rect(cornerRadius: 26, style: .continuous))
+        .dynamicTypeSize(.large)
     }
 }
 
 // MARK: - Pieces
 
-/// The Sova mark: the owl on an indigo tile, and the name.
+/// The Sova mark: the owl on its indigo tile, and the name.
 private struct ShareHeader: View {
-    let dark: Bool
+    let ink: Color
 
     var body: some View {
         HStack(spacing: 8) {
             SovaTile(size: 30)
             Text("Sova")
-                .font(.allo(size: 17, weight: .heavy))
-                .tracking(-0.3)
-                .foregroundStyle(dark ? Color.white : Color(hex: 0x15102E))
+                .font(.allo(size: 18, weight: .heavy))
+                .tracking(-0.4)
             Spacer()
-            Text(Date.now.formatted(.dateTime.month(.abbreviated).day()).uppercased())
-                .font(.mono(10))
-                .foregroundStyle(dark ? Color.white.opacity(0.55) : Color(hex: 0x15102E).opacity(0.45))
+            Text(Date.now.formatted(.dateTime.month(.abbreviated).day()))
+                .font(.allo(size: 14, weight: .semibold))
         }
+        .foregroundStyle(ink)
     }
 }
 
@@ -258,80 +211,36 @@ private struct SovaTile: View {
     let size: CGFloat
 
     var body: some View {
-        OwlMark(size: size * 0.62, blinks: false, bodyColor: Color.owlBody, eyeColor: Color.owlEye,
-                pupilColor: Color.owlBody, bellyColor: Color.owlBelly, reactsToTap: false)
+        OwlMark(size: size * 0.62, blinks: false, reactsToTap: false)
             .frame(width: size, height: size)
-            .background(Color(hex: 0x2B1677), in: .rect(cornerRadius: size * 0.23, style: .continuous))
+            .background(Color.owlEye, in: .rect(cornerRadius: size * 0.23, style: .continuous))
     }
 }
 
-/// "Plan your day with Sova · Free on the App Store · GET".
+/// "Plan your day with Sova. Free on the App Store. Get".
 private struct AppStoreTag: View {
     let title: String
-    let dark: Bool
 
     var body: some View {
         HStack(spacing: 10) {
             SovaTile(size: 36)
             VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.allo(size: 15, weight: .heavy))
-                    .foregroundStyle(dark ? Color.white : Color(hex: 0x15102E))
-                Text(String(localized: "Free on the App Store")).font(.allo(size: 11, weight: .bold))
-                    .foregroundStyle(dark ? Color.white.opacity(0.55) : Color(hex: 0x15102E).opacity(0.5))
+                Text(title).font(.allo(size: 15, weight: .heavy)).tracking(-0.3)
+                Text(String(localized: "Free on the App Store")).font(.allo(size: 12, weight: .semibold)).opacity(0.75)
             }
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
             Spacer(minLength: 4)
-            Text("GET")
-                .font(.allo(size: 12, weight: .heavy))
-                .foregroundStyle(dark ? StickerTone.yellow.deep : Color.white)
-                .padding(.horizontal, 12)
+            Text(String(localized: "Get"))
+                .font(.allo(size: 14, weight: .heavy))
+                .foregroundStyle(Color.navy)
+                .padding(.horizontal, 14)
                 .padding(.vertical, 7)
-                .background(dark ? StickerTone.yellow.fill : Color(hex: 0x2B1677), in: .capsule)
+                .background(StickerTone.yellow.fill, in: .capsule)
         }
+        .foregroundStyle(Color.white)
         .padding(.horizontal, 12)
-        .frame(height: 56)
-        .background(dark ? Color(hex: 0x2B1677) : Color.white, in: .rect(cornerRadius: 18, style: .continuous))
-    }
-}
-
-/// Still sunburst rays, for images.
-private struct ShareRays: View {
-    let color: Color
-    let center: UnitPoint
-
-    var body: some View {
-        Canvas { context, size in
-            let origin = CGPoint(x: size.width * center.x, y: size.height * center.y)
-            let reach: CGFloat = max(size.width, size.height) * 1.5
-            for index in 0..<20 {
-                let start: Double = Angle.degrees(Double(index) * 18).radians
-                let end: Double = start + Angle.degrees(9).radians
-                var ray = Path()
-                ray.move(to: origin)
-                ray.addLine(to: CGPoint(x: origin.x + reach * cos(start), y: origin.y + reach * sin(start)))
-                ray.addLine(to: CGPoint(x: origin.x + reach * cos(end), y: origin.y + reach * sin(end)))
-                ray.closeSubpath()
-                context.fill(ray, with: .color(color))
-            }
-        }
-    }
-}
-
-/// A few flat confetti pieces in sticker colors.
-private struct Confetti: View {
-    private let pieces: [(CGFloat, CGFloat, CGFloat, CGFloat, StickerTone, Double)] = [
-        (50, 120, 10, 16, .yellow, 20), (300, 150, 8, 14, .mint, -30), (40, 330, 9, 15, .pink, 40),
-        (310, 360, 10, 10, .cyan, 15), (30, 470, 7, 12, .lilac, -20), (270, 90, 8, 12, .orange, 30),
-    ]
-
-    var body: some View {
-        Canvas { context, _ in
-            for (x, y, w, h, tone, angle) in pieces {
-                var piece = context
-                piece.translateBy(x: x, y: y)
-                piece.rotate(by: .degrees(angle))
-                piece.fill(Path(roundedRect: CGRect(x: 0, y: 0, width: w, height: h), cornerRadius: 3),
-                           with: .color(tone.fill))
-            }
-        }
+        .frame(height: 58)
+        .background(Color.navy, in: .rect(cornerRadius: 20, style: .continuous))
     }
 }
