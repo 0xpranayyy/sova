@@ -444,7 +444,8 @@ struct RitualCard: View {
 
     @State private var wiggle = 0
     @State private var cheers = 0
-    @Environment(AppRouter.self) private var router
+    /// Missing in the welcome after onboarding, which plays above the tabs.
+    @Environment(AppRouter.self) private var router: AppRouter?
 
     /// The tile's content: icon and check, the name, and a count or tag.
     private func tile(tone: StickerTone, ink: Color, done: Bool) -> some View {
