@@ -35,34 +35,6 @@ struct ProgressLine: View {
     }
 }
 
-/// A goal's progress: one chunky segment per step, or a single bar.
-struct StepBar: View {
-    var progress: Double
-    var steps: [Bool]
-    var color: Color
-    var height: CGFloat = 14
-
-    var body: some View {
-        Group {
-            if steps.isEmpty {
-                ProgressLine(progress: progress, color: color, height: height, track: color.opacity(0.2))
-            } else {
-                HStack(spacing: 4) {
-                    ForEach(Array(steps.enumerated()), id: \.offset) { _, done in
-                        Capsule()
-                            .fill(done ? color : color.opacity(0.2))
-                            .frame(height: height)
-                    }
-                }
-                .animation(.spring(response: 0.5, dampingFraction: 0.8), value: steps)
-            }
-        }
-        .accessibilityElement()
-        .accessibilityLabel("Progress")
-        .accessibilityValue(Text(progress, format: .percent.precision(.fractionLength(0))))
-    }
-}
-
 /// A small ring for compact places (the week strip).
 struct MiniRing: View {
     var progress: Double

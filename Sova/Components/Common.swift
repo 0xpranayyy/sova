@@ -42,25 +42,6 @@ struct MetaLine: View {
     }
 }
 
-/// Rows on one card, with hairlines between them.
-struct GroupedList<Item: Identifiable, Row: View>: View {
-    let items: [Item]
-    var inset: CGFloat = 60
-    @ViewBuilder var row: (Item) -> Row
-
-    var body: some View {
-        VStack(spacing: 0) {
-            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                row(item)
-                if index < items.count - 1 {
-                    Rectangle().fill(Color.hairline).frame(height: 1).padding(.leading, inset)
-                }
-            }
-        }
-        .surface(cornerRadius: 20, padding: 0)
-    }
-}
-
 struct EmptyState: View {
     let title: String
     let message: String

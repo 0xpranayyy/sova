@@ -193,19 +193,3 @@ struct FolderBack: Shape {
         return path
     }
 }
-
-/// "Behind pace": time is running ahead of progress on this goal.
-struct BehindPacePill: View {
-    let ink: Color
-
-    var body: some View {
-        Text("\(Image(systemName: "tortoise.fill")) \(String(localized: "Behind pace"))")
-            .font(.allo(size: 12, weight: .heavy, relativeTo: .caption))
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .background(ink.opacity(0.14), in: .capsule)
-            .lineLimit(1)
-            .accessibilityLabel(String(localized: "Behind pace for the deadline"))
-    }
-}
-

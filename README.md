@@ -144,7 +144,7 @@ Flat, bold and colorful, set in the typeface of [Allo](https://allo.joshpuckett.
 
 - The owl breathes, double-blinks, leans toward where it's looking, and hops and flaps when you poke it.
 - Finishing your whole day or a goal bursts sparkles outward on springs while the owl celebrates.
-- Two waves, used sparingly ([Distortion Waves](https://github.com/Jakubantalik/Libraries.dev)): one rises from **Open Sova** into your first Today, and once a day a ring opens from the owl into a **Day done!** summary.
+- Two waves, used sparingly ([Distortion Waves](https://github.com/Jakubantalik/Libraries.dev)): one rises from **Open Sova** into your first Today, and once a day a ring opens from the owl into an **All done.** summary.
 - Buttons squish when pressed, ritual tiles wiggle when ticked, and checkmarks draw themselves in.
 - Everything becomes a simple crossfade with Reduce Motion.
 

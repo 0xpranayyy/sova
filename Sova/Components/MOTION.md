@@ -128,6 +128,8 @@ The editors are the same poster (`EditorPage`): the name is typed as the headlin
 
 The paywall is a pink poster (`PlusView`) and the Watch follows the same look on black: posters are rounded blocks below the clock, so the white time always reads (`WatchShared/WatchPieces.swift`). Complications on tinted faces use the owl's `stencil` drawing, with the eyes cut out.
 
+A goal's own page is a poster in its color, and the end of the day is a violet one (`DayCompleteView`). That one has no entrance of its own: the ring wave that lands on it is the entrance.
+
 The look: navy ink on flat blocks (sky, coral, green, pink, yellow, violet), white cards on a pale blue page. No shadows, gradients, rings or tracked capitals. Only objects lean; cards and text stay straight. A scene plays once when it appears, then only the owl moves.
 
 ### The owner's rules

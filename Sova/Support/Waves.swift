@@ -222,7 +222,7 @@ struct WaveOverlay: View {
         case .welcome:
             TodayIntroView()
         case .dayDone(let summary):
-            DayCompleteView(summary: summary, owlFrame: waves.source) {
+            DayCompleteView(summary: summary) {
                 waves.dismiss()
             }
         }

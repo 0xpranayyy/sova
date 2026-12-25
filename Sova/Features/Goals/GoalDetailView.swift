@@ -1,6 +1,9 @@
 import SwiftUI
 import SwiftData
 
+/// One goal on a poster in its own color: how far along it is in huge
+/// letters, the trail with a stop per step, and the owl waiting behind the
+/// sheet. Below, the steps to tick off, linked tasks, and why it matters.
 struct GoalDetailView: View {
     @Bindable var goal: Goal
     @Environment(AppRouter.self) private var router
@@ -10,31 +13,35 @@ struct GoalDetailView: View {
     @State private var confirmDelete = false
     @State private var cheers = 0
     @FocusState private var addFieldFocused: Bool
-    @ScaledMetric(relativeTo: .largeTitle) private var percentSize: CGFloat = 88
+    /// The slider is being dragged: nothing counts as finished yet.
+    @State private var sliding = false
+    @State private var wasFinished = false
+
+    private var tone: StickerTone { StickerTone(goal.accent) }
+    private var finished: Bool { goal.progress >= 1 }
+    private var nextStep: Milestone? { goal.sortedMilestones.first { !$0.isDone } }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 32) {
-                hero
-                if goal.steps.isEmpty { manualProgress }
-                milestones
-                tasks
-                if !goal.notes.isEmpty {
-                    VStack(alignment: .leading, spacing: 12) {
-                        SectionLabel(String(localized: "Why it matters"))
-                        Text(goal.notes)
-                            .font(.allo(.body))
-                            .foregroundStyle(Color.inkSecondary)
-                            .surface(cornerRadius: 20, padding: 18)
-                    }
+            VStack(spacing: 0) {
+                poster
+                VStack(alignment: .leading, spacing: 30) {
+                    if let line = owlLine { OwlSays(line: line) }
+                    if goal.steps.isEmpty { manualProgress }
+                    steps
+                    tasks
+                    if !goal.notes.isEmpty { why }
+                    if finished && !goal.isArchived { archiveButton }
                 }
+                .readableColumn()
+                .padding(.horizontal, 16)
+                .padding(.top, owlLine == nil ? 2 : 6)
+                .padding(.bottom, 40)
             }
-            .readableColumn()
-            .padding(.horizontal, 20)
-            .padding(.bottom, 40)
         }
         .scrollIndicators(.hidden)
-        .background { CanvasBackground() }
+        .scrollDismissesKeyboard(.interactively)
+        .posterPage(Harmony.tone(tone).bg)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -59,76 +66,101 @@ struct GoalDetailView: View {
         } message: {
             Text("Its steps are deleted too. Linked tasks are kept.")
         }
-        .onChange(of: goal.progress >= 1) { _, finished in
-            // The whole goal, done: sparkles and the full flourish.
-            if finished {
-                cheers += 1
-                Haptics.celebrate()
-            }
-        }
+        .onAppear { wasFinished = finished }
+        .onChange(of: finished) { if !sliding { settle() } }
         .onDisappear { SovaRefresh.changed(context) }
     }
 
-    private var hero: some View {
-        let tone = StickerTone(goal.accent)
+    /// Celebrates once when the whole goal gets done.
+    private func settle() {
+        if finished && !wasFinished {
+            cheers += 1
+            Haptics.celebrate()
+        }
+        wasFinished = finished
+    }
+
+    // MARK: The poster
+
+    private var poster: some View {
+        let harmony = Harmony.tone(tone)
         return VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                MonoCaps(goal.deadlineText ?? String(localized: "No deadline"),
-                         color: tone.deep)
-                if goal.isBehindPace { BehindPacePill(ink: tone.deep) }
-                Spacer()
-                Image(systemName: goal.symbol).font(.system(size: 22, weight: .semibold))
-            }
+            Text(facts)
+                .font(.allo(size: 16, weight: .semibold, relativeTo: .subheadline))
+                .foregroundStyle(harmony.mute)
+                .contentTransition(.numericText())
             Text(goal.title)
-                .font(.hero(34, weight: .heavy))
-                .tracking(-1.2)
+                .font(.hero(40, weight: .heavy))
+                .tracking(-1.8)
+                .lineLimit(4)
+                .minimumScaleFactor(0.7)
                 .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            StepTrail(progress: goal.progress, done: goal.completedMilestones, total: goal.steps.count, harmony: harmony)
                 .padding(.top, 14)
             HStack(alignment: .firstTextBaseline, spacing: 0) {
                 Text(Int((goal.progress * 100).rounded()), format: .number)
-                    .font(.hero(percentSize, weight: .heavy))
+                    .font(.hero(84, weight: .heavy))
                     .tracking(-4)
                     .contentTransition(.numericText(value: goal.progress))
-                Text("%").font(.hero(36, weight: .heavy)).opacity(0.5)
+                Text("%").font(.hero(40, weight: .heavy))
             }
-            .padding(.top, 6)
-            StepBar(progress: goal.progress, steps: goal.sortedMilestones.map(\.isDone), color: tone.deep, height: 16)
-                .padding(.top, 10)
-            HStack(spacing: 8) {
-                if let deadline = goal.deadline {
-                    TiltPill(text: "📅 " + deadline.formatted(.dateTime.month(.abbreviated).day()),
-                             tone: tone == .yellow ? .indigo : .yellow, tilt: -3, size: 12)
-                }
-                if !goal.steps.isEmpty {
-                    TiltPill(text: String(localized: "\(goal.completedMilestones) of \(goal.steps.count) steps"),
-                             tone: tone == .mint ? .pink : .mint, tilt: 3, size: 12)
-                }
-                if goal.progress >= 1 {
-                    TiltPill(text: String(localized: "Achieved 🏆"), tone: .pink, tilt: -2, size: 12)
-                        .transition(.scale.combined(with: .opacity))
-                }
-            }
-            .padding(.top, 14)
-            if goal.isBehindPace {
-                Text(paceHint)
-                    .font(.allo(size: 14, weight: .bold, relativeTo: .footnote))
-                    .opacity(0.8)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 12)
-            }
+            .lineLimit(1)
+            .padding(.top, 4)
+            // The trail above already says it.
+            .accessibilityHidden(true)
         }
-        .foregroundStyle(tone == .indigo ? Color.white : tone.deep)
-        .block(tone, cornerRadius: 32, padding: 22)
-        .overlay { SparkleBurst(trigger: cheers, radius: CGSize(width: 170, height: 140), count: 16) }
-        .animation(.spring(response: 0.5, dampingFraction: 0.75), value: goal.progress >= 1)
-        .padding(.top, 8)
-        .accessibilityElement(children: .combine)
+        .foregroundStyle(harmony.ink)
+        .padding(.horizontal, 20)
+        .padding(.bottom, Radius.sheet + 6)
+        .frame(maxWidth: ReadableLayout.readable + 32, alignment: .leading)
+        .overlay(alignment: .bottomTrailing) { crowd }
+        .frame(maxWidth: .infinity)
+        .background(harmony.bg)
+        .overlay(alignment: .bottom) { SheetEdge() }
+        .clipped()
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .animation(.spring(response: 0.5, dampingFraction: 0.75), value: goal.progress)
+    }
+
+    /// The goal's card and the owl, standing behind the sheet. The card turns
+    /// into a trophy at the end.
+    private var crowd: some View {
+        HStack(alignment: .bottom, spacing: -8) {
+            Thing(symbol: finished ? "trophy.fill" : goal.symbol,
+                  tone: (finished ? StickerTone.pink : .lime).beside(owlOn: tone), width: 62)
+                .rotationEffect(.degrees(-7))
+                .id(finished)
+                .transition(.offset(y: 100))
+            PosterOwl(size: 108, tone: tone, happy: finished, celebrate: cheers)
+                .overlay { SparkleBurst(trigger: cheers, radius: CGSize(width: 150, height: 120), count: 16) }
+                .offset(y: 30)
+        }
+        .padding(.trailing, 14)
+        .offset(y: 22 - Radius.sheet)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private var facts: String {
+        var parts = [goal.deadlineText ?? String(localized: "No deadline")]
+        if !goal.steps.isEmpty {
+            parts.append(goal.steps.count == 1 ? String(localized: "\(goal.completedMilestones) of 1 step")
+                                               : String(localized: "\(goal.completedMilestones) of \(goal.steps.count) steps"))
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    /// What the owl has to say, if anything.
+    private var owlLine: String? {
+        if finished { return String(localized: "You did it. All the way to the top!") }
+        return goal.isBehindPace ? paceHint : nil
     }
 
     /// What to do about a goal that's behind: the next step, or a nudge.
     private var paceHint: String {
-        if let step = goal.sortedMilestones.first(where: { !$0.isDone }) {
-            return String(localized: "Time's moving faster than progress. Try \"\(step.title)\" this week.")
+        if let step = nextStep {
+            return String(localized: "Time's moving faster than progress. Try “\(step.title)” this week.")
         }
         if goal.steps.isEmpty {
             return String(localized: "Time's moving faster than progress. Add a few small steps to get going.")
@@ -136,104 +168,109 @@ struct GoalDetailView: View {
         return String(localized: "Time's moving faster than progress.")
     }
 
+    // MARK: Progress by hand
+
     private var manualProgress: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            SectionLabel(String(localized: "Progress"))
-            VStack(alignment: .leading, spacing: 10) {
-                Slider(value: $goal.manualProgress, in: 0...1, step: 0.01) {
-                    Text("Progress")
-                }
-                .tint(StickerTone(goal.accent) == .yellow ? StickerTone.yellow.lip : StickerTone(goal.accent).fill)
-                Text("No steps yet. Set progress here, or add steps below.")
-                    .font(.allo(.footnote))
-                    .foregroundStyle(Color.inkSecondary)
+        VStack(alignment: .leading, spacing: 10) {
+            SectionCaps(title: String(localized: "Progress"))
+            Slider(value: $goal.manualProgress, in: 0...1, step: 0.01) {
+                Text("Progress")
+            } onEditingChanged: { editing in
+                sliding = editing
+                if !editing { settle() }
             }
-            .surface(cornerRadius: 22, padding: 18)
+            .tint(tone.control)
+            .surface(cornerRadius: Radius.card, padding: 16)
+            EditorNote(String(localized: "Slide it yourself, or add steps and it fills on its own."))
         }
     }
 
-    private var milestones: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            SectionLabel(String(localized: "Steps"),
-                         trailing: goal.steps.isEmpty ? nil : "\(goal.completedMilestones) of \(goal.steps.count)")
-            VStack(spacing: 0) {
-                ForEach(Array(goal.sortedMilestones.enumerated()), id: \.element.id) { index, milestone in
-                    let tone = StickerTone(goal.accent)
-                    HStack(spacing: 12) {
-                        Button {
-                            withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) { milestone.isDone.toggle() }
-                            if milestone.isDone { Haptics.success(); Sounds.play(.check) } else { Sounds.play(.uncheck) }
-                        } label: {
-                            ZStack {
-                                Circle().fill(milestone.isDone ? tone.fill : Color.well)
-                                if milestone.isDone {
-                                    Image(systemName: "checkmark")
-                                        .font(.system(size: 13, weight: .black))
-                                        .foregroundStyle(tone == .indigo ? Color.white : tone.deep)
-                                        .transition(.scale.combined(with: .opacity))
-                                } else {
-                                    Text("\(index + 1)")
-                                        .font(.allo(size: 14, weight: .heavy, relativeTo: .footnote).monospacedDigit())
-                                        .foregroundStyle(Color.inkSecondary)
-                                }
-                            }
-                            .frame(width: 34, height: 34)
-                            .contentShape(Circle().inset(by: -5))
-                            .scaleEffect(milestone.isDone ? 1.05 : 1)
-                        }
-                        .buttonStyle(.pressable)
-                        .accessibilityLabel(milestone.isDone ? String(localized: "Mark \(milestone.title) not done")
-                                                             : String(localized: "Mark \(milestone.title) done"))
-                        Text(milestone.title)
-                            .font(.allo(size: 17, weight: .heavy, relativeTo: .body))
-                            .tracking(-0.3)
-                            .strikethrough(milestone.isDone, color: Color.inkTertiary)
-                            .foregroundStyle(milestone.isDone ? Color.inkTertiary : Color.ink)
-                        Spacer()
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                    .contentShape(.rect)
-                    .contextMenu {
-                        Button("Delete", systemImage: "trash", role: .destructive) {
-                            withAnimation {
-                                goal.milestones?.removeAll { $0 == milestone }
-                                context.delete(milestone)
-                            }
-                        }
-                    }
-                    Rectangle().fill(Color.hairline).frame(height: 1).padding(.leading, 60)
-                }
+    // MARK: Steps
 
-                HStack(spacing: 12) {
-                    Image(systemName: "plus")
-                        .font(.system(size: 13, weight: .heavy))
-                        .foregroundStyle(Color.inkSecondary)
-                        .frame(width: 34, height: 34)
-                        .background(Circle().strokeBorder(Color.inkTertiary, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3])))
-                    TextField(goal.steps.isEmpty ? String(localized: "Add the first step") : String(localized: "Add a step"),
-                              text: $newMilestone)
-                        .font(.allo(size: 17, weight: .semibold, relativeTo: .body))
-                        .focused($addFieldFocused)
-                        .submitLabel(.done)
-                        .onSubmit(addMilestone)
+    private var steps: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionCaps(title: String(localized: "Steps"),
+                        count: goal.steps.isEmpty ? nil : String(localized: "\(goal.completedMilestones) of \(goal.steps.count)"))
+            VStack(spacing: 8) {
+                ForEach(Array(goal.sortedMilestones.enumerated()), id: \.element.id) { index, step in
+                    StepRow(step: step, number: index + 1, tone: tone, isNext: step === nextStep) { toggle(step) }
+                        .contextMenu {
+                            Button("Delete", systemImage: "trash", role: .destructive) { delete(step) }
+                        }
+                        .accessibilityAction(named: Text("Delete")) { delete(step) }
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
+                addRow
             }
-            .surface(cornerRadius: 22, padding: 0)
         }
     }
+
+    private var addRow: some View {
+        let empty = newMilestone.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        return HStack(spacing: 12) {
+            Image(systemName: "plus")
+                .font(.system(size: 15, weight: .heavy))
+                .foregroundStyle(Color.inkSecondary)
+                .frame(width: 34, height: 34)
+                .background(Color.well, in: .circle)
+                .accessibilityHidden(true)
+            TextField("", text: $newMilestone,
+                      prompt: Text(goal.steps.isEmpty ? String(localized: "Add the first step") : String(localized: "Add a step"))
+                          .foregroundStyle(Color.inkSecondary))
+                .font(.allo(size: 17, weight: .heavy, relativeTo: .body))
+                .tracking(-0.3)
+                .foregroundStyle(Color.ink)
+                .focused($addFieldFocused)
+                .submitLabel(.done)
+                .onSubmit(addMilestone)
+                .accessibilityLabel(Text("Add a step"))
+            if !empty {
+                Button(action: addMilestone) {
+                    Text("Add")
+                        .font(.allo(size: 15, weight: .heavy, relativeTo: .subheadline))
+                        .foregroundStyle(StickerTone.indigo.deep)
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 40)
+                        .background(StickerTone.indigo.fill, in: .capsule)
+                }
+                .buttonStyle(.pressable)
+                .transition(.opacity)
+            }
+        }
+        .padding(.leading, 14)
+        .padding(.trailing, 10)
+        .padding(.vertical, 8)
+        .frame(minHeight: 58)
+        .cardBackground()
+        .contentShape(.rect)
+        .onTapGesture { addFieldFocused = true }
+        .animation(.smooth(duration: 0.2), value: empty)
+    }
+
+    private func toggle(_ step: Milestone) {
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) { step.isDone.toggle() }
+        if step.isDone { Haptics.success(); Sounds.play(.check) } else { Sounds.play(.uncheck) }
+    }
+
+    private func delete(_ step: Milestone) {
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
+            goal.milestones?.removeAll { $0 == step }
+            context.delete(step)
+        }
+    }
+
+    // MARK: Tasks and the rest
 
     private var tasks: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            SectionLabel(String(localized: "Tasks"))
-            let linked = goal.linkedTasks.sorted { a, b in
-                a.isDone != b.isDone ? !a.isDone : TaskItem.ordering(a, b)
-            }
-            if !linked.isEmpty {
-                GroupedList(items: linked, inset: 52) { task in
+        let linked = goal.linkedTasks.sorted { a, b in
+            a.isDone != b.isDone ? !a.isDone : TaskItem.ordering(a, b)
+        }
+        let open = linked.filter { !$0.isDone }.count
+        return VStack(alignment: .leading, spacing: 10) {
+            SectionCaps(title: String(localized: "Tasks"), count: linked.isEmpty ? nil : String(localized: "\(open) open"))
+            VStack(spacing: 8) {
+                ForEach(linked) { task in
                     TaskRow(task: task, showGoal: false) { router.sheet = .task(task) }
+                        .cardBackground()
                 }
             }
             Button {
@@ -241,8 +278,33 @@ struct GoalDetailView: View {
             } label: {
                 Label("Add a task", systemImage: "plus")
             }
-            .buttonStyle(.quiet)
+            .buttonStyle(.inkCompact)
         }
+    }
+
+    private var why: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Why it matters")
+                .font(.allo(size: 15, weight: .semibold, relativeTo: .subheadline))
+                .opacity(0.8)
+                .accessibilityAddTraits(.isHeader)
+            Text(goal.notes)
+                .font(.hero(22, weight: .heavy))
+                .tracking(-0.7)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .block(tone == .yellow ? .lilac : .yellow, cornerRadius: Radius.hero)
+    }
+
+    private var archiveButton: some View {
+        Button {
+            withAnimation(.smooth(duration: 0.25)) { goal.isArchived = true }
+            Haptics.pop(0.5, sound: true)
+            dismiss()
+        } label: {
+            Text("Move to archive")
+        }
+        .buttonStyle(.big(.indigo))
     }
 
     private func addMilestone() {
@@ -255,5 +317,66 @@ struct GoalDetailView: View {
         newMilestone = ""
         addFieldFocused = true
         Haptics.pop(0.5, sound: true)
+    }
+}
+
+/// A step as its own card. The next one is in the goal's color; a tap
+/// anywhere ticks it.
+private struct StepRow: View {
+    let step: Milestone
+    let number: Int
+    let tone: StickerTone
+    let isNext: Bool
+    let onToggle: () -> Void
+
+    private var ink: Color { isNext ? tone.deep : .ink }
+
+    var body: some View {
+        Button(action: onToggle) {
+            HStack(spacing: 12) {
+                ZStack {
+                    if step.isDone {
+                        Circle().fill(tone.fill)
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 14, weight: .black))
+                            .foregroundStyle(tone.deep)
+                            .transition(.scale.combined(with: .opacity))
+                    } else {
+                        Circle().strokeBorder(ink.opacity(isNext ? 1 : 0.3), lineWidth: 2.5)
+                        Text("\(number)")
+                            .font(.allo(size: 15, weight: .heavy, relativeTo: .footnote).monospacedDigit())
+                            .minimumScaleFactor(0.6)
+                    }
+                }
+                .frame(width: 34, height: 34)
+                VStack(alignment: .leading, spacing: 0) {
+                    if isNext {
+                        Text("Next")
+                            .font(.allo(size: 14, weight: .semibold, relativeTo: .footnote))
+                            .opacity(0.8)
+                    }
+                    Text(step.title)
+                        .font(.allo(size: isNext ? 19 : 17, weight: .heavy, relativeTo: .body))
+                        .tracking(-0.4)
+                        .strikethrough(step.isDone)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .opacity(step.isDone ? 0.55 : 1)
+                }
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(ink)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 11)
+            .frame(minHeight: 58)
+            .background(isNext ? tone.fill : Color.surface, in: .rect(cornerRadius: Radius.card, style: .continuous))
+            .contentShape(.rect(cornerRadius: Radius.card, style: .continuous))
+        }
+        .buttonStyle(.pressable)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(step.title)
+        .accessibilityValue(step.isDone ? String(localized: "Done") : isNext ? String(localized: "Next") : "")
+        .accessibilityAddTraits(step.isDone ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction { onToggle() }
     }
 }
