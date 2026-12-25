@@ -1,6 +1,6 @@
 # App Store images
 
-> **Don't upload these yet.** The app screens inside them are hand-made stand-ins, because the redesigned app hasn't been built. Apple requires screenshots of the real app. Replace them first, as described below.
+> **Don't upload these yet.** The app screens inside them are hand-made stand-ins. Apple requires screenshots of the real app. Replace them first, as described below.
 
 | Folder | Size | For |
 | --- | --- | --- |
@@ -24,7 +24,7 @@ Upload the iPhone screenshots in this order:
 
 ## Put in the real screens
 
-1. Run the app in the simulator and take screenshots (⌘S). Use a 6.1-inch iPhone, a 13-inch iPad and an Apple Watch Ultra.
+1. Install the latest build from TestFlight and take screenshots on the device: any iPhone with Face ID, plus an iPad and an Apple Watch for those sets. The simulator works too. Fill the app with example tasks first, because these pictures are public.
 2. Save them as PNG files with these names:
 
 | Folder | Files |
