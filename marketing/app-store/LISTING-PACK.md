@@ -87,7 +87,7 @@ Write the way you talk: "Call Mom tomorrow 6pm !!". Sova fills in the day, the t
 YOUR DAY, AT A GLANCE
 • Today shows your day as a timeline: morning, afternoon and evening, with a marker for right now
 • Up Next picks the one thing to do next
-• The owl's ring fills as you finish your day
+• Your tasks and rituals stand beside the owl, and slip away as you finish them
 • Swipe anything you can't do today to tomorrow, and Undo any slip
 
 EVERY TASK HAS A HOME
@@ -126,7 +126,7 @@ INSIGHTS
 • A heatmap of every day, and badges to collect
 
 ON YOUR WRIST
-• Apple Watch app: your owl ring, Up Next, rituals and today's tasks. Tap to tick
+• Apple Watch app: what's left today, Up Next, rituals and today's tasks. Tap to tick
 • Turn the Digital Crown to count rituals like glasses of water
 • Dictate a task and Sova sets the day and time
 • Complications that fill up as your day gets done
@@ -167,6 +167,8 @@ todo,task,manager,reminder,routine,schedule,checklist,streak,productivity,widget
 | Routing App Coverage File | leave empty |
 
 ### Screenshots
+> **Not ready to upload:** the screens in these images are stand-ins until you add real ones. Follow **Put in the real screens** in `marketing/app-store/README.md` first.
+
 App Store Connect groups iPhones by display class. Upload to two tabs, in the order 1-today, 2-capture, 3-rituals, 4-tasks, 5-goals, 6-insights:
 
 | Tab | Folder | Size |
@@ -254,9 +256,9 @@ Not shown for a first version. For 1.0 you can leave it empty.
 | Family Sharing | Off |
 
 **Promotional images (optional, 1024 × 1024, no text):** in `marketing/app-store/in-app-purchases/`, one per product:
-- `sova-plus-yearly.png`: the crowned owl inside a year of 12 sticker months, on indigo
-- `sova-plus-monthly.png`: a calendar month filling with ticks, on mint
-- `sova-plus-lifetime.png`: the night owl riding a glossy ∞, on yellow
+- `sova-plus-yearly.png`: the crowned owl between two flowers, on pink
+- `sova-plus-monthly.png`: the crowned owl with a task slip and a ritual card, on green
+- `sova-plus-lifetime.png`: the happy crowned owl with sparkles, on violet
 
 Upload each under the product → **App Store Promotion → Promotional Image**. Apple frames them and puts your app icon in the lower-left, which is why that corner is kept clear.
 
@@ -291,7 +293,7 @@ Upload each under the product → **App Store Promotion → Promotional Image**.
 ```
 Sova is on your wrist now. 🦉
 
-• A Watch app: your owl ring, what's next, rituals and today's tasks. Tap to tick.
+• A Watch app: what's left today, what's next, rituals and today's tasks. Tap to tick.
 • Turn the Digital Crown to count rituals like glasses of water.
 • Dictate a task ("Call Mom tomorrow 6pm") and Sova sets the day and time.
 • Complications: an owl ring that fills as your day gets done, and Up Next on your watch face.

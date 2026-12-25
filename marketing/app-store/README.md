@@ -1,14 +1,40 @@
-# App Store screenshots and banner
+# App Store images
 
-- `6.9-inch/`: 1320 × 2868, the size App Store Connect requires for 6.9" iPhone.
-- `6.7-inch/`: 1290 × 2796, for 6.7" iPhone.
-- `banner-1920x1080.png` and `banner-3840x2160.png`: launch banner (website, social, press).
+> **Don't upload these yet.** The app screens inside them are hand-made stand-ins, because the redesigned app hasn't been built. Apple requires screenshots of the real app. Replace them first, as described below.
 
-Upload the screenshots in this order:
+| Folder | Size | For |
+| --- | --- | --- |
+| `6.9-inch/` | 1320 × 2868 | iPhone, large display |
+| `6.7-inch/` | 1290 × 2796 | iPhone, large display (alternative) |
+| `6.3-inch/` | 1206 × 2622 | iPhone, medium display |
+| `13-inch-iPad/` | 2064 × 2752 | iPad |
+| `apple-watch/` | 422 × 514 | Apple Watch Ultra |
+| `header-and-search/` | see file names | App Store feature artwork |
+| `in-app-purchases/` | 1024 × 1024 | The three Sova Plus products |
+| `banner-*.png` | 1920 and 3840 wide | Website, social, press |
 
-1. **Your day, beautifully done.** Today, with the owl stage and progress ring
-2. **Just type it. Sova gets it.** Quick capture understanding "tomorrow 6pm !!"
-3. **Rituals that actually stick.** The week view with a 12-day streak
-4. **Big goals, small steps.** Goals and season progress
-5. **Gorgeous, day and night.** Dark mode
-6. **Finish your day with a smile.** Everything done, with the owl celebrating
+Upload the iPhone screenshots in this order:
+
+1. **Your day, beautifully done.** Today
+2. **Just type it. Sova gets it.** Quick add
+3. **Habits that bloom.** Rituals
+4. **Every task has a day.** Tasks
+5. **Big goals, small steps.** Goals
+6. **See how far you've come.** Insights
+
+## Put in the real screens
+
+1. Run the app in the simulator and take screenshots (⌘S). Use a 6.1-inch iPhone, a 13-inch iPad and an Apple Watch Ultra.
+2. Save them as PNG files with these names:
+
+| Folder | Files |
+| --- | --- |
+| `studio/captures/iphone/` | `today`, `capture`, `tasks`, `rituals`, `goals`, `insights`, plus `dawn`, `evening`, `dark` and `done` for the website |
+| `studio/captures/ipad/` | `today`, `tasks`, `rituals`, `goals`, `insights` |
+| `studio/captures/watch/` | `today`, `rituals`, `water`, `tasks`, `done` |
+
+3. Run `node marketing/app-store/studio/build.js`. It needs Node and Playwright (`npm install playwright`, then `npx playwright install chromium`).
+
+This rebuilds every image here, the press kit and the screens on the website. The last lines list anything that is still a stand-in; upload only when that list is empty. To rebuild a few, add part of a file name: `node marketing/app-store/studio/build.js 6.9-inch`.
+
+`DO-NOT-UPLOAD-search-preview-mockup.png` still shows the old design.

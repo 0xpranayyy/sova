@@ -278,7 +278,7 @@ Everything for the App Store lives in [`marketing/app-store`](marketing/app-stor
 
 - **Typeface:** [Allo](https://github.com/joshpuckett/allo) by Josh Puckett, under the SIL Open Font License 1.1. The license ships in `Shared/Fonts/Allo-OFL.txt`.
 - **Transitions:** [Distortion Waves](https://github.com/Jakubantalik/Libraries.dev) (`DistortionWavesKit`) by Jakub Antalik, from libraries.dev, under the MIT License.
-- **Website:** GSAP, Lenis and Lucide icons. See the [acknowledgments](https://0xpranayyy.github.io/sova/acknowledgments.html).
+- **Website:** plain HTML, CSS and JavaScript, no libraries. See the [acknowledgments](https://0xpranayyy.github.io/sova/acknowledgments.html).
 
 <br>
 

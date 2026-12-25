@@ -21,7 +21,7 @@ Write the way you talk: "Call Mom tomorrow 6pm !!". Sova fills in the day, the t
 YOUR DAY, AT A GLANCE
 • Today shows your day as a timeline: morning, afternoon and evening, with a marker for right now
 • Up Next picks the one thing to do next
-• The owl's ring fills as you finish your day
+• Your tasks and rituals stand beside the owl, and slip away as you finish them
 • Swipe anything you can't do today to tomorrow, and Undo any slip
 
 EVERY TASK HAS A HOME
