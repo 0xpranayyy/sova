@@ -13,6 +13,8 @@ struct QuickCaptureView: View {
     @State private var text = ""
     @State private var day: DayChoice = .today
     @State private var added = 0
+    /// The sheet is as tall as what you've typed.
+    @State private var height: CGFloat = 200
     @FocusState private var focused: Bool
 
     enum DayChoice: CaseIterable {
@@ -36,21 +38,20 @@ struct QuickCaptureView: View {
     }
 
     private var theme: SovaTheme { SovaTheme(rawValue: themeRaw) ?? .ember }
-    private var accent: Color { theme.accent.color }
     private var parsed: ParsedTask { QuickParse.parse(text, goals: goals.map(\.title)) }
     private var parsedGoal: Goal? {
         guard let i = parsed.goalIndex, goals.indices.contains(i) else { return nil }
         return goals[i]
     }
     private var canSave: Bool { !parsed.title.isEmpty }
-    private let fieldFont = Font.allo(size: 27, weight: .heavy, relativeTo: .title2)
+    private let fieldFont = Font.hero(28, weight: .heavy)
 
     /// The typed text with what the parser understood highlighted.
     private var highlighted: AttributedString {
         var attributed = AttributedString(text)
         attributed.foregroundColor = Color.ink
         if let range = parsed.dateRange, let r = Range(range, in: attributed) {
-            attributed[r].foregroundColor = StickerTone.yellow.deep
+            attributed[r].foregroundColor = Color.navy
             attributed[r].backgroundColor = StickerTone.yellow.fill
         }
         if let range = parsed.repeatRange, let r = Range(range, in: attributed) {
@@ -70,22 +71,23 @@ struct QuickCaptureView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            MonoCaps(added == 0 ? String(localized: "New task")
-                     : String(localized: "\(added) added · keep going"),
-                     color: added == 0 ? .inkSecondary : .positive)
+            Text(added == 0 ? String(localized: "New task") : String(localized: "\(added) added. Keep going"))
+                .font(.allo(size: 16, weight: .semibold, relativeTo: .subheadline))
+                .foregroundStyle(Color.navy)
                 .contentTransition(.numericText())
+                .padding(.leading, 4)
 
             ZStack(alignment: .topLeading) {
                 Text(highlighted)
                     .font(fieldFont)
-                    .tracking(-0.4)
+                    .tracking(-1)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
                     .allowsHitTesting(false)
                 TextField("", text: $text, prompt: Text("Call Mom tomorrow 6pm !!").foregroundStyle(Color.inkTertiary),
                           axis: .vertical)
                     .font(fieldFont)
-                    .tracking(-0.4)
+                    .tracking(-1)
                     .foregroundStyle(Color.clear)
                     .tint(Color.ink)
                     .lineLimit(1...4)
@@ -98,71 +100,90 @@ struct QuickCaptureView: View {
                         }
                     }
             }
+            .padding(18)
+            .background(Color.surface, in: .rect(cornerRadius: Radius.card, style: .continuous))
+            .contentShape(.rect)
+            .onTapGesture { focused = true }
             .padding(.top, 12)
 
             HStack(spacing: 8) {
-                if let due = parsed.dueDate {
-                    Token(symbol: "calendar",
-                          text: parsed.hasTime
-                            ? due.formatted(.dateTime.weekday(.abbreviated).day().hour().minute())
-                            : due.relativeDayText(includingTime: false))
-                } else {
-                    ForEach(DayChoice.allCases, id: \.self) { choice in
-                        Button {
-                            withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) { day = choice }
-                        } label: {
-                            Token(symbol: nil, text: choice.label, selected: day == choice, accent: accent)
+                // What Sova read scrolls, so the buttons never get pushed out.
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) {
+                        if let due = parsed.dueDate {
+                            Token(symbol: "calendar",
+                                  text: parsed.hasTime
+                                    ? due.formatted(.dateTime.weekday(.abbreviated).day().hour().minute())
+                                    : due.relativeDayText(includingTime: false))
+                        } else {
+                            ForEach(DayChoice.allCases, id: \.self) { choice in
+                                Button {
+                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) { day = choice }
+                                } label: {
+                                    Token(symbol: nil, text: choice.label, selected: day == choice)
+                                }
+                                .buttonStyle(.pressable)
+                            }
                         }
-                        .buttonStyle(.pressable)
+                        if parsed.repeatRule != .none {
+                            Token(symbol: "repeat", text: parsed.repeatRule.label)
+                        }
+                        if parsed.priority != .low {
+                            Token(symbol: "flag", text: parsed.priority == .high ? String(localized: "High") : String(localized: "Medium"))
+                        }
+                        if let goal = parsedGoal {
+                            Token(symbol: goal.symbol, text: goal.title)
+                                .lineLimit(1)
+                        }
                     }
                 }
-                if parsed.repeatRule != .none {
-                    Token(symbol: "repeat", text: parsed.repeatRule.label)
-                }
-                if parsed.priority != .low {
-                    Token(symbol: "flag", text: parsed.priority == .high ? String(localized: "High") : String(localized: "Medium"))
-                }
-                if let goal = parsedGoal {
-                    Token(symbol: goal.symbol, text: goal.title)
-                        .lineLimit(1)
-                        .layoutPriority(-1)
-                }
-                Spacer(minLength: 4)
+                .scrollIndicators(.hidden)
+                .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
                 Button(action: openDetails) {
                     Image(systemName: "slider.horizontal.3")
-                        .font(.allo(.subheadline, .medium))
-                        .foregroundStyle(Color.inkSecondary)
-                        .frame(width: 44, height: 44)
+                        .font(.system(size: 17, weight: .bold))
+                        .foregroundStyle(Color.navy)
+                        .frame(width: 48, height: 48)
+                        .background(Color.white, in: .circle)
                 }
                 .buttonStyle(.pressable)
                 .accessibilityLabel("More options")
                 Button(action: save) {
                     Image(systemName: "arrow.up")
-                        .font(.allo(.body, .bold))
-                        .foregroundStyle(StickerTone.indigo.deep)
-                        .frame(width: 46, height: 46)
-                        .background(StickerTone.indigo.fill, in: .circle)
+                        .font(.system(size: 19, weight: .heavy))
+                        .foregroundStyle(.white)
+                        .frame(width: 48, height: 48)
+                        .background(Color.navy, in: .circle)
                 }
                 .buttonStyle(.pressable)
                 .disabled(!canSave)
-                .opacity(canSave ? 1 : 0.25)
+                .opacity(canSave ? 1 : 0.35)
                 .accessibilityLabel("Add task")
             }
-            .padding(.top, 16)
+            .padding(.top, 12)
             .animation(.spring(response: 0.35, dampingFraction: 0.8), value: parsed.dueDate)
         }
-        .padding(.horizontal, 22)
+        .padding(.horizontal, 16)
         .padding(.top, 26)
         .padding(.bottom, 12)
-        .presentationDetents([.height(200)])
+        .fixedSize(horizontal: false, vertical: true)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = max(200, $0) }
+        .frame(maxHeight: .infinity, alignment: .top)
+        .presentationDetents([.height(height)])
         .presentationDragIndicator(.visible)
-        .presentationBackground(Color.canvas)
+        .presentationBackground(World.tasks.bg)
         .sovaFeedback(.success, trigger: added)
         .sovaFeedback(.selection, trigger: parsed.dueDate != nil) { _, found in found }
         .sovaFeedback(.selection, trigger: parsed.priority)
         .sovaFeedback(.selection, trigger: parsed.repeatRule)
         .sovaFeedback(.selection, trigger: parsed.goalIndex)
-        .task { focused = true }
+        .task {
+            if !router.captureDraft.isEmpty {
+                text = router.captureDraft
+                router.captureDraft = ""
+            }
+            focused = true
+        }
     }
 
     @discardableResult
@@ -203,22 +224,21 @@ struct QuickCaptureView: View {
     }
 }
 
-/// A parsed token or choice, monospaced like a little label.
+/// Something Sova read in the text, or a choice, on the poster.
 private struct Token: View {
     let symbol: String?
     let text: String
     var selected = true
-    var accent: Color = .ink
 
     var body: some View {
         HStack(spacing: 6) {
-            if let symbol { Image(systemName: symbol).font(.allo(.caption2, .semibold)) }
-            Text(text).font(.allo(.subheadline, .bold))
+            if let symbol { Image(systemName: symbol).font(.system(size: 13, weight: .bold)) }
+            Text(text).font(.allo(size: 15, weight: .heavy, relativeTo: .subheadline))
         }
-        .foregroundStyle(selected ? Color.ink : Color.inkSecondary)
-        .padding(.horizontal, 12)
-        .frame(height: 34)
-        .background(selected ? Color.surface : Color.clear, in: .capsule)
-        .overlay(Capsule().strokeBorder(Color.night.opacity(selected ? 0 : 0.1)))
+        .foregroundStyle(selected ? Color.white : Color.navy)
+        .padding(.horizontal, 14)
+        .frame(height: 42)
+        .background(selected ? Color.navy : World.tasks.pill, in: .capsule)
+        .contentShape(.capsule)
     }
 }

@@ -21,36 +21,31 @@ struct TodayIntroView: View {
             let side = 16 + ReadableLayout.margin(for: width)
             let inner = max(0, width - 2 * side)
             VStack(alignment: .leading, spacing: 0) {
-                ScreenTitle(title: String(localized: "Today"),
-                            subtitle: Date.now.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())) {
-                    CircleAction(symbol: "gearshape", label: String(localized: "Settings")) {}
-                }
-                .frame(width: inner)
-                .padding(.top, 4)
-                .padding(.bottom, 14)
-
-                DayHeaderCard(greeting: TodayView.greeting(for: userName),
-                         done: 0, total: todays.count, streak: 0)
-                    .frame(width: inner)
+                DayHeaderCard(greeting: TodayView.greeting(for: userName), done: 0, total: todays.count, streak: 0,
+                              things: DayThing.pick(from: TimelineEntry.build(tasks: [], routines: routines)), actions: [
+                                  PosterAction(symbol: "magnifyingglass", label: "") {},
+                                  PosterAction(symbol: "plus", label: "") {},
+                                  PosterAction(symbol: "gearshape.fill", label: "") {},
+                              ])
+                    .frame(width: width)
 
                 if !todays.isEmpty {
-                    SectionLabel(String(localized: "Rituals · 0 of \(todays.count)"))
-                        .frame(width: inner, alignment: .leading)
-                        .padding(.top, 28)
-                        .padding(.bottom, 10)
-
-                    HStack(spacing: 10) {
-                        ForEach(Array(todays.prefix(4).enumerated()), id: \.element.id) { index, ritual in
-                            RitualCard(routine: ritual, tilt: index.isMultiple(of: 2) ? -2 : 2) {}
+                    VStack(alignment: .leading, spacing: 16) {
+                        SectionCaps(title: String(localized: "Rituals"), count: String(localized: "\(todays.count) left"), color: .white)
+                            .frame(width: inner)
+                        HStack(spacing: 10) {
+                            ForEach(todays.prefix(4)) { ritual in RitualCard(routine: ritual) {} }
                         }
                     }
-                    .padding(.vertical, 8)
-                    .frame(width: inner, alignment: .leading)
+                    .padding(.leading, side)
+                    .frame(width: width, alignment: .leading)
+                    .panel(Color.panel)
+                    .padding(.top, 20)
                 }
             }
             .padding(.top, waves.insets.top)
-            .padding(.horizontal, side)
             .frame(width: width, height: geo.size.height, alignment: .topLeading)
+            .background(alignment: .top) { DayPart.current.harmony.bg.frame(height: waves.insets.top + 40) }
             .clipped()
         }
         .background(Color.canvas)

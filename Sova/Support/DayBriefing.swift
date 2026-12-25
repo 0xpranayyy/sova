@@ -7,7 +7,8 @@ enum DayBriefing {
     @MainActor
     static func line(tasks: [TaskItem], routines: [Routine], goals: [Goal], now: Date = .now) -> String {
         // 1. Overdue things come first.
-        let overdue = tasks.filter(\.isOverdue)
+        // (from an earlier day: a time that passed today is still on today)
+        let overdue = tasks.filter { !$0.isDone && ($0.dueDate ?? .distantFuture) < now.startOfDay }
         if overdue.count == 1 {
             return String(localized: "“\(overdue[0].title)” is overdue. Today, or tomorrow?")
         }

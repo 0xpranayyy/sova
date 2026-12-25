@@ -1,114 +1,130 @@
 import SwiftUI
 
-/// Today on the wrist: the owl ring, what's next, rituals and tasks.
-/// Tap anything to tick it.
+/// Today on the wrist: a poster with what's left, the next thing, rituals
+/// and tasks. Tap anything to tick it.
 struct TodayScreen: View {
     @Environment(WatchStore.self) private var store
+    // Coming back to the app redraws the greeting, the color and the date.
+    @Environment(\.scenePhase) private var scenePhase
 
     private var day: WatchDay { store.day }
 
     var body: some View {
         @Bindable var store = store
+        let part = WatchPart.at(.now)
+        let current = day.isFromToday
+        let _ = scenePhase
         NavigationStack {
-            List {
-                header
-                    .listRowBackground(Color.clear)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 8) {
+                    poster(part, current: current)
 
-                if !store.hasData {
-                    note(String(localized: "Open Sova on your iPhone to get started."))
-                } else if !day.isFromToday {
-                    note(String(localized: "Open Sova on your iPhone to load today."))
-                } else if day.total == 0 {
-                    note(String(localized: "Nothing planned today 🦉"))
-                }
-
-                if day.isFromToday, let next = day.next, !day.allDone {
-                    UpNextCard(next: next)
-                        .listRowBackground(Color.clear)
-                        .listRowInsets(EdgeInsets())
-                }
-
-                if day.isFromToday && !day.rituals.isEmpty {
-                    Section {
-                        RitualGrid(rituals: day.rituals)
-                            .listRowBackground(Color.clear)
-                            .listRowInsets(EdgeInsets())
-                    } header: {
-                        SectionTitle(text: String(localized: "Rituals"))
+                    if !store.hasData {
+                        note(String(localized: "Open Sova on your iPhone to get started."))
+                    } else if !current {
+                        note(String(localized: "Open Sova on your iPhone to load today."))
+                    } else if day.total == 0 {
+                        note(String(localized: "Nothing planned today. Add a task, or enjoy it."))
                     }
-                }
 
-                if day.isFromToday && !day.tasks.isEmpty {
-                    Section {
-                        ForEach(day.tasks) { task in
-                            TaskRow(task: task) { store.toggleTask(task.id) }
+                    if current {
+                        if let next = day.next, !day.allDone { UpNextCard(next: next) }
+                        if !day.rituals.isEmpty {
+                            SectionTitle(text: String(localized: "Rituals"))
+                            RitualGrid(rituals: day.rituals)
                         }
-                    } header: {
-                        SectionTitle(text: String(localized: "Tasks"))
+                        if !day.tasks.isEmpty {
+                            SectionTitle(text: String(localized: "Tasks"))
+                            ForEach(day.tasks) { task in
+                                TaskRow(task: task) { store.toggleTask(task.id) }
+                            }
+                        }
                     }
-                }
 
-                AddTaskButton()
-                    .listRowBackground(Color.clear)
-
-                if store.hasData {
-                    Text("Updated \(day.date.formatted(date: .omitted, time: .shortened))")
-                        .font(.sova(11, .medium, relativeTo: .caption2))
-                        .foregroundStyle(.white.opacity(0.45))
-                        .frame(maxWidth: .infinity)
-                        .listRowBackground(Color.clear)
+                    AddTaskButton().padding(.top, 4)
+                    if store.hasData { footer }
                 }
+                .padding(.bottom, 8)
             }
-            .containerBackground(WatchPalette.indigo.gradient, for: .navigation)
-            .navigationTitle("Sova")
+            .navigationTitle(part.greeting)
         }
         .fullScreenCover(isPresented: $store.celebrating) {
             DayDoneView(day: day) { store.celebrating = false }
         }
     }
 
-    private var header: some View {
-        HStack(spacing: 10) {
-            OwlRing(progress: day.isFromToday ? day.progress : 0, happy: day.isFromToday && day.allDone, live: true)
-                .frame(width: 58, height: 58)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(greeting)
-                    .font(.sova(11, .heavy, relativeTo: .caption2))
-                    .textCase(.uppercase)
-                    .foregroundStyle(WatchPalette.yellow.opacity(0.85))
-                    .lineLimit(1)
-                Text(day.isFromToday ? "\(day.done) of \(day.total)" : "–")
-                    .font(.sova(24, .heavy, relativeTo: .title2))
-                    .foregroundStyle(.white)
-                    .contentTransition(.numericText())
-                if day.streak > 1 {
-                    Text("🔥 \(day.streak)-day streak")
-                        .font(.sova(11, .bold, relativeTo: .caption2))
-                        .foregroundStyle(.white.opacity(0.7))
-                }
-            }
-            Spacer(minLength: 0)
+    private func poster(_ part: WatchPart, current: Bool) -> some View {
+        let headline: String
+        let caption: String
+        if !current {
+            headline = String(localized: "Hi\nthere.")
+            caption = day.name
+        } else if day.total == 0 {
+            headline = String(localized: "All\nclear.")
+            caption = day.name
+        } else if day.allDone {
+            headline = String(localized: "All\ndone.")
+            caption = String(localized: "\(day.done) of \(day.total) done")
+        } else {
+            headline = String(localized: "\(day.left) to\ngo.")
+            caption = String(localized: "\(day.done) of \(day.total) done")
         }
-        .accessibilityElement(children: .combine)
+        return WatchPoster(tone: current && day.allDone ? .mint : part.tone, caption: caption, headline: headline,
+                           happy: current && day.allDone)
     }
 
-    private var greeting: String {
-        let base: String = switch Calendar.current.component(.hour, from: .now) {
-        case 5..<12: String(localized: "Good morning")
-        case 12..<17: String(localized: "Good afternoon")
-        case 17..<22: String(localized: "Good evening")
-        default: String(localized: "Still up")
+    private var footer: some View {
+        VStack(spacing: 1) {
+            if day.isFromToday && day.streak > 1 { Text("\(day.streak)-day streak") }
+            Text("Updated \(day.date.formatted(date: .omitted, time: .shortened))")
         }
-        return day.name.isEmpty ? base : base + ", " + day.name
+        .font(.sova(12, .semibold, relativeTo: .caption2))
+        .foregroundStyle(.white.opacity(0.65))
+        .frame(maxWidth: .infinity)
+        .padding(.top, 2)
     }
 
     private func note(_ text: String) -> some View {
         Text(text)
-            .font(.sova(14, .bold, relativeTo: .footnote))
-            .foregroundStyle(.white.opacity(0.75))
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity)
-            .listRowBackground(Color.clear)
+            .font(.sova(15, .bold, relativeTo: .footnote))
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(12)
+            .background(WatchPalette.surface, in: .rect(cornerRadius: 18, style: .continuous))
+    }
+}
+
+/// The top of the page: one flat color for the time of day, what's left in
+/// big letters, and the owl peeking over the edge.
+private struct WatchPoster: View {
+    let tone: WatchTone
+    let caption: String
+    let headline: String
+    let happy: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if !caption.isEmpty {
+                Text(caption)
+                    .font(.sova(13, .semibold, relativeTo: .footnote))
+                    .opacity(0.8)
+                    .lineLimit(1)
+                    .contentTransition(.numericText())
+            }
+            PosterLines(text: headline, size: 38)
+        }
+        .foregroundStyle(tone.deep)
+        .padding(.horizontal, 13)
+        .padding(.top, 9)
+        .frame(maxWidth: .infinity, minHeight: 122, alignment: .topLeading)
+        .background(alignment: .bottomTrailing) {
+            PeekingWatchOwl(tone: tone, happy: happy, size: 100).offset(x: 4, y: 28)
+        }
+        .background(tone.fill)
+        .clipShape(.rect(cornerRadius: 26, style: .continuous))
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -117,40 +133,61 @@ private struct SectionTitle: View {
 
     var body: some View {
         Text(text)
-            .font(.sova(13, .heavy, relativeTo: .footnote))
+            .font(.sova(19, .heavy, relativeTo: .headline))
+            .tracking(-0.7)
             .foregroundStyle(.white)
-            .textCase(nil)
+            .padding(.leading, 4)
+            .padding(.top, 8)
+            .accessibilityAddTraits(.isHeader)
     }
 }
 
-/// The one thing to do next, as a yellow sticker.
+/// The one thing to do next, on a yellow card. A tap ticks it.
 private struct UpNextCard: View {
     let next: WatchNext
+    @Environment(WatchStore.self) private var store
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text("UP NEXT")
-                .font(.sova(10, .heavy, relativeTo: .caption2))
-                .tracking(1)
-                .opacity(0.7)
-            Text(next.title)
-                .font(.sova(17, .heavy, relativeTo: .headline))
-                .lineLimit(2)
-            if let time = next.time {
-                Text(time.formatted(date: .omitted, time: .shortened))
-                    .font(.sova(12, .bold, relativeTo: .caption))
-                    .opacity(0.75)
-            }
+        if let ritual = store.day.rituals.first(where: { $0.id == next.id }), ritual.isCounted {
+            NavigationLink { RitualDetail(ritualID: ritual.id) } label: { card(badge: "\(ritual.tally)/\(ritual.target)") }
+                .buttonStyle(.press)
+        } else {
+            Button { store.finishNext() } label: { card(badge: nil) }
+                .buttonStyle(.press)
         }
-        .foregroundStyle(WatchTone.yellow.deep)
+    }
+
+    private func card(badge: String?) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack {
+                Text(next.time.map { String(localized: "Next, \($0.formatted(date: .omitted, time: .shortened))") }
+                     ?? String(localized: "Up next"))
+                    .font(.sova(13, .semibold, relativeTo: .footnote))
+                    .opacity(0.8)
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                if let badge {
+                    Text(badge).font(.sova(14, .heavy, relativeTo: .footnote))
+                } else {
+                    WatchCheck(done: false, ink: WatchPalette.navy, mark: WatchTone.yellow.fill)
+                }
+            }
+            Text(next.title)
+                .font(.sova(20, .heavy, relativeTo: .headline))
+                .tracking(-0.7)
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+        }
+        .foregroundStyle(WatchPalette.navy)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
-        .background(WatchTone.yellow.fill, in: .rect(cornerRadius: 18, style: .continuous))
+        .padding(.horizontal, 13)
+        .padding(.vertical, 10)
+        .background(WatchTone.yellow.fill, in: .rect(cornerRadius: 22, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }
 
-/// Today's rituals as colored tiles. Plain ones tick on tap; counted ones
+/// Today's rituals as two-part cards. Plain ones tick on tap; counted ones
 /// (like water) open a page where the Digital Crown counts.
 private struct RitualGrid: View {
     let rituals: [WatchRitual]
@@ -165,49 +202,63 @@ private struct RitualGrid: View {
                     } label: {
                         RitualTile(ritual: ritual)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.press)
                 } else {
                     Button { store.tapRitual(ritual.id) } label: {
                         RitualTile(ritual: ritual)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.press)
                 }
             }
         }
     }
 }
 
+/// The symbol hides behind the name until the ritual is done, then stands up.
 struct RitualTile: View {
     let ritual: WatchRitual
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let tone = WatchTone(name: ritual.tone)
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Image(systemName: ritual.symbol)
-                    .font(.system(size: 13, weight: .bold))
-                Spacer(minLength: 0)
-                Image(systemName: ritual.done ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 14, weight: .bold))
-            }
+        VStack(spacing: 0) {
+            Color.clear.frame(height: 48)
             Text(ritual.title)
-                .font(.sova(12, .heavy, relativeTo: .caption))
+                .font(.sova(14, .heavy, relativeTo: .footnote))
+                .tracking(-0.4)
+                .foregroundStyle(.white)
                 .lineLimit(1)
-                .minimumScaleFactor(0.8)
-            if ritual.isCounted {
-                Text("\(ritual.tally) of \(ritual.target)")
-                    .font(.sova(10, .bold, relativeTo: .caption2))
-                    .opacity(0.8)
-            }
+                .minimumScaleFactor(0.75)
+                .padding(.horizontal, 9)
+                .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+                .background(WatchPalette.raised, in: .rect(cornerRadius: 14, style: .continuous))
         }
-        .foregroundStyle(ritual.done ? tone.deep : .white)
-        .padding(8)
-        .frame(maxWidth: .infinity, minHeight: 58, alignment: .topLeading)
-        .background(ritual.done ? tone.fill : tone.fill.opacity(0.22), in: .rect(cornerRadius: 14, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-            .strokeBorder(tone.fill.opacity(ritual.done ? 0 : 0.6), lineWidth: 1.5))
-        .animation(.spring(response: 0.35, dampingFraction: 0.75), value: ritual.done)
-        .accessibilityElement(children: .combine)
+        .background(alignment: .topLeading) {
+            Image(systemName: ritual.symbol)
+                .font(.system(size: 22, weight: .bold))
+                .foregroundStyle(tone.deep)
+                .frame(height: 28)
+                .padding(.leading, 10)
+                .offset(y: ritual.done ? 10 : 30)
+        }
+        .overlay(alignment: .topTrailing) {
+            Group {
+                if ritual.isCounted && !ritual.done {
+                    Text("\(ritual.tally)/\(ritual.target)")
+                        .font(.sova(14, .heavy, relativeTo: .footnote).monospacedDigit())
+                        .foregroundStyle(tone.deep)
+                        .contentTransition(.numericText())
+                } else {
+                    WatchCheck(done: ritual.done, ink: tone.deep, mark: tone.fill)
+                }
+            }
+            .padding(8)
+        }
+        .background(tone.fill)
+        .clipShape(.rect(cornerRadius: 18, style: .continuous))
+        .animation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.65), value: ritual.done)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(ritual.isCounted ? Text("\(ritual.title), \(ritual.tally) of \(ritual.target)") : Text(ritual.title))
         .accessibilityAddTraits(ritual.done ? [.isButton, .isSelected] : .isButton)
     }
 }
@@ -219,45 +270,43 @@ private struct TaskRow: View {
     var body: some View {
         let tone = WatchTone(name: task.tone)
         Button(action: onToggle) {
-            HStack(spacing: 8) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .strokeBorder(task.done ? .clear : tone.fill, lineWidth: 2)
-                        .background(task.done ? tone.fill : .clear, in: .rect(cornerRadius: 7, style: .continuous))
-                    if task.done {
-                        Image(systemName: "checkmark")
-                            .font(.system(size: 11, weight: .black))
-                            .foregroundStyle(tone.deep)
-                    }
-                }
-                .frame(width: 22, height: 22)
-
-                VStack(alignment: .leading, spacing: 1) {
-                    HStack(spacing: 3) {
+            HStack(spacing: 9) {
+                WatchCheck(done: task.done, ink: task.done ? tone.fill : .white, mark: tone.deep, size: 24)
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
                         if !task.marks.isEmpty && !task.done {
-                            Text(task.marks).foregroundStyle(WatchPalette.pink)
+                            Text(task.marks).foregroundStyle(WatchPalette.late)
                         }
                         Text(task.title)
                             .strikethrough(task.done)
                             .lineLimit(2)
+                            .multilineTextAlignment(.leading)
                     }
-                    .font(.sova(15, .bold, relativeTo: .body))
-                    .foregroundStyle(task.done ? Color.white.opacity(0.5) : Color.white)
-                    if let time = task.time {
-                        Text(time.formatted(date: .omitted, time: .shortened))
-                            .font(.sova(11, .bold, relativeTo: .caption2))
-                            .foregroundStyle(task.overdue && !task.done ? WatchPalette.pink : .white.opacity(0.55))
-                    } else if task.overdue && !task.done {
-                        Text("Overdue")
-                            .font(.sova(11, .bold, relativeTo: .caption2))
-                            .foregroundStyle(WatchPalette.pink)
+                    .font(.sova(16, .heavy, relativeTo: .body))
+                    .tracking(-0.4)
+                    .foregroundStyle(.white.opacity(task.done ? 0.55 : 1))
+                    if let detail, !task.done {
+                        Text(detail)
+                            .font(.sova(13, .semibold, relativeTo: .footnote))
+                            .foregroundStyle(task.overdue ? WatchPalette.late : .white.opacity(0.68))
                     }
                 }
                 Spacer(minLength: 0)
             }
-            .padding(.vertical, 2)
+            .padding(.horizontal, 11)
+            .padding(.vertical, 8)
+            .frame(minHeight: 46)
+            .background(WatchPalette.surface, in: .rect(cornerRadius: 18, style: .continuous))
         }
-        .accessibilityAddTraits(task.done ? .isSelected : [])
+        .buttonStyle(.press)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(task.done ? [.isButton, .isSelected] : .isButton)
+    }
+
+    private var detail: String? {
+        let time = task.time?.formatted(date: .omitted, time: .shortened)
+        guard task.overdue else { return time }
+        return time.map { String(localized: "Late, \($0)") } ?? String(localized: "Late")
     }
 }
 
@@ -268,14 +317,13 @@ private struct AddTaskButton: View {
     var body: some View {
         TextFieldLink(prompt: Text("Call Mom tomorrow 6pm")) {
             Label("New task", systemImage: "plus")
-                .font(.sova(15, .heavy, relativeTo: .body))
-                .foregroundStyle(WatchTone.indigo.deep)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 10)
-                .background(WatchPalette.yellow.opacity(0.18), in: .capsule)
+                .font(.sova(17, .heavy, relativeTo: .headline))
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity, minHeight: 46)
+                .background(WatchPalette.blue, in: .capsule)
         } onSubmit: { text in
             store.addTask(text)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
     }
 }

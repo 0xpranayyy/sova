@@ -62,6 +62,7 @@ struct SovaComplication: Widget {
 struct ComplicationView: View {
     let entry: WatchDayEntry
     @Environment(\.widgetFamily) private var family
+    @Environment(\.widgetRenderingMode) private var mode
 
     var body: some View {
         switch family {
@@ -72,12 +73,17 @@ struct ComplicationView: View {
         }
     }
 
+    /// The owl in its colors, or cut out of one color on tinted faces.
+    private var owl: some View {
+        WatchOwl(happy: entry.allDone, stencil: mode != .fullColor)
+    }
+
     /// The owl inside a ring that fills as the day gets done.
     private var circular: some View {
         Gauge(value: entry.progress) {
             Text("Sova")
         } currentValueLabel: {
-            WatchOwl(happy: entry.allDone)
+            owl
                 .padding(2)
                 .widgetAccentable()
         }
@@ -98,43 +104,49 @@ struct ComplicationView: View {
             }
     }
 
+    /// What's left in big letters with the owl beside it, then what's next.
     private var rectangular: some View {
-        VStack(alignment: .leading, spacing: 1) {
-            HStack(spacing: 4) {
-                Text("SOVA")
-                    .font(.sova(11, .heavy))
-                    .foregroundStyle(WatchPalette.yellow)
-                    .widgetAccentable()
-                Spacer(minLength: 0)
-                Text(entry.total == 0 ? "" : "\(entry.done) of \(entry.total)")
-                    .font(.sova(11, .bold))
-                    .foregroundStyle(.secondary)
-            }
-            if entry.allDone {
-                Text("Day done! 🦉")
-                    .font(.sova(16, .heavy))
-            } else if entry.isCurrent, let next = entry.day.next {
-                Text(next.title)
-                    .font(.sova(16, .heavy))
-                    .lineLimit(1)
-                if let time = next.time {
-                    Text(time, style: .time)
-                        .font(.sova(12, .bold))
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 6) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(headline)
+                        .font(.sova(21, .heavy))
+                        .tracking(-0.9)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .widgetAccentable()
+                    Text(detail)
+                        .font(.sova(14, .semibold))
                         .foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
-            } else {
-                Text("Open Sova")
-                    .font(.sova(15, .heavy))
+                Spacer(minLength: 0)
+                owl.frame(width: 40, height: 40)
             }
             ProgressView(value: entry.progress)
                 .tint(WatchPalette.yellow)
         }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var headline: String {
+        if !entry.isCurrent { return String(localized: "Hi there.") }
+        if entry.total == 0 { return String(localized: "All clear.") }
+        return entry.allDone ? String(localized: "All done.") : String(localized: "\(entry.day.left) to go.")
+    }
+
+    private var detail: String {
+        if !entry.isCurrent { return String(localized: "Open Sova") }
+        if entry.total == 0 { return String(localized: "Nothing planned") }
+        guard !entry.allDone, let next = entry.day.next else { return String(localized: "\(entry.done) of \(entry.total) done") }
+        guard let time = next.time else { return next.title }
+        return time.formatted(date: .omitted, time: .shortened) + " " + next.title
     }
 
     private var inline: some View {
         Group {
             if entry.allDone {
-                Text("Day done 🦉")
+                Text("All done 🦉")
             } else if entry.total > 0 {
                 Text("\(entry.done) of \(entry.total) done 🦉")
             } else {

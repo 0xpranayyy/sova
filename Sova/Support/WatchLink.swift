@@ -86,9 +86,9 @@ final class WatchLink: NSObject {
 
         var next: WatchNext?
         if let task = upcoming ?? open.first {
-            next = WatchNext(title: task.title, time: task.hasTime ? task.dueDate : nil)
+            next = WatchNext(id: task.alertID, title: task.title, time: task.hasTime ? task.dueDate : nil)
         } else if let ritual = todays.first(where: { !$0.isDone(on: now) }) {
-            next = WatchNext(title: ritual.title, time: nil)
+            next = WatchNext(id: ritual.entityID, title: ritual.title, time: nil)
         }
 
         // The next timed task leads, then the rest by urgency, then today's done.

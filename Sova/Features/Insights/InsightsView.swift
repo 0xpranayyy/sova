@@ -1,9 +1,9 @@
 import SwiftUI
 import SwiftData
 
-/// How you've been doing: rituals kept on an indigo stage, the numbers as
-/// tilted stickers, your power day and best time of day, the most
-/// consistent rituals, a heatmap you can tap, and badges to collect.
+/// How you've been doing: the week as a constellation under the share of
+/// rituals you kept, the numbers as soft stickers, your power day
+/// and best time of day, the most consistent rituals, a heatmap you can tap, and badges to collect.
 ///
 /// Everything is read from one index built per render, so the screen scans
 /// your history once instead of once per heatmap square.
@@ -21,7 +21,6 @@ struct InsightsView: View {
 
     static let weeks = 17
     static let mintInk = Color.positive
-    static let mintWash = Color(light: 0xC9FAE6, dark: 0x10332B)
 
     var body: some View {
         let index = ActivityIndex(tasks: tasks, routines: routines, days: max(Self.weeks * 7, 180))
@@ -30,14 +29,14 @@ struct InsightsView: View {
         let delta = Int(((current - previous) * 100).rounded())
         let canCompare = routines.contains { $0.createdAt < Date.now.adding(days: -range.days) }
         let hasHistory = !routines.isEmpty || index.tasksDone > 0
-        let badges = Badge.all(index: index, routines: routines, goals: goals, weekKept: consistency(days: 7))
+        let badges = Badge.all(index: index, routines: routines, goals: goals, weekKept: Badge.weekKept(routines))
 
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    ScreenTitle(title: String(localized: "Insights"), subtitle: range.subtitle) { EmptyView() }
-                        .padding(.top, 4)
-
+                WeekConstellation(kept: current, delta: delta, canCompare: canCompare, hasHistory: hasHistory,
+                                  rangeName: range.short, days: index.lastSeven,
+                                  owlHappy: current >= 0.5 || owlTaps > 0, secret: secret, onOwl: pokeOwl)
+                VStack(alignment: .leading, spacing: 16) {
                     if WeeklyReview.isReviewTime, reviewHiddenWeek != WeeklyReview.weekKey {
                         let review = WeeklyReview(tasks: tasks, routines: routines, goals: goals.filter { !$0.isArchived })
                         if review.hasAnything {
@@ -52,17 +51,11 @@ struct InsightsView: View {
 
                     RangePicker(selection: $range)
 
-                    KeptHero(current: current, delta: delta, canCompare: canCompare, hasHistory: hasHistory,
-                             rangeName: range.short, owlHappy: current >= 0.5 || owlTaps > 0, secret: secret,
-                             onOwl: pokeOwl)
-
                     HStack(spacing: 8) {
                         StatSticker(label: String(localized: "Tasks"), value: "\(index.tasks(inLast: range.days))", tone: .pink)
                         StatSticker(label: String(localized: "Streak"), value: "\(routines.map(\.streak).max() ?? 0)d", tone: .orange)
                         StatSticker(label: String(localized: "Goals"), value: "\(Int((goalAverage * 100).rounded()))%", tone: .lime)
                     }
-
-                    WeekColumns(values: index.lastSeven)
 
                     if hasHistory {
                         FlowLayout(spacing: 8) {
@@ -77,7 +70,7 @@ struct InsightsView: View {
 
                     if !routines.isEmpty {
                         VStack(alignment: .leading, spacing: 14) {
-                            MonoCaps(String(localized: "Most consistent · \(range.short)"))
+                            SectionCaps(title: String(localized: "Most consistent"), count: range.short)
                             let ranked = routines.map { ($0, $0.consistency(days: range.days)) }
                                 .sorted { $0.1 > $1.1 }
                                 .prefix(5)
@@ -90,24 +83,16 @@ struct InsightsView: View {
 
                     heatmap(index)
 
-                    BadgeShelf(badges: badges) { badge in
-                        if badge.earned {
-                            router.badgeCollection = (badges.filter(\.earned).count, badges.count)
-                            router.unlockedBadge = badge
-                        } else {
-                            Haptics.pop(0.4)
-                            router.show(Toast(message: String(localized: "🔒 \(badge.title): \(badge.howTo) (\(badge.progressText))")))
-                        }
-                    }
+                    BadgeShelf(badges: badges, streak: routines.map(\.streak).max() ?? 0)
                 }
                 .readableColumn()
                 .padding(.horizontal, 16)
-                .padding(.top, 8)
+                .padding(.top, 6)
                 .padding(.bottom, 100)
                 .animation(.spring(response: 0.5, dampingFraction: 0.85), value: range)
             }
             .scrollIndicators(.hidden)
-            .background { CanvasBackground() }
+            .posterPage(World.insights.bg)
             .toolbarVisibility(.hidden, for: .navigationBar)
             .onAppear {
                 BadgeBook.markSeen()
@@ -138,8 +123,11 @@ struct InsightsView: View {
             for i in offset..<(offset + days) {
                 let day = today.adding(days: -i)
                 guard day >= start, routine.isScheduled(on: day) else { continue }
+                let kept = routine.isDone(on: day)
+                // Today isn't missed until it's over.
+                if i == 0 && !kept { continue }
                 scheduled += 1
-                if routine.isDone(on: day) { done += 1 }
+                if kept { done += 1 }
             }
         }
         return scheduled == 0 ? 0 : Double(done) / Double(scheduled)
@@ -154,55 +142,6 @@ struct InsightsView: View {
             String(localized: "🦉 Your busiest day had \(index.peak) things done."),
         ]
         return options.randomElement() ?? options[0]
-    }
-
-    // MARK: Stage
-
-    private func stage(current: Double, delta: Int, canCompare: Bool, hasHistory: Bool, index: ActivityIndex) -> some View {
-        ZStack(alignment: .topTrailing) {
-            VStack(alignment: .leading, spacing: 0) {
-                MonoCaps(hasHistory ? String(localized: "Rituals kept · \(range.short)") : String(localized: "No history yet"),
-                         color: StickerTone.indigo.deep)
-                HStack(alignment: .firstTextBaseline, spacing: 0) {
-                    Text(Int((current * 100).rounded()), format: .number)
-                        .font(.hero(86, weight: .heavy))
-                        .tracking(-4)
-                        .contentTransition(.numericText(value: current))
-                    Text("%").font(.hero(38, weight: .heavy)).opacity(0.6)
-                }
-                .foregroundStyle(StickerTone.indigo.deep)
-                .padding(.top, 4)
-                WeekBars(values: index.lastSeven)
-                    .padding(.top, 8)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            HStack(alignment: .top, spacing: 0) {
-                if hasHistory, canCompare {
-                    TiltPill(text: delta >= 0 ? "↑ \(delta)%" : "↓ \(-delta)%",
-                             tone: delta >= 0 ? .mint : .pink, tilt: -8, size: 14)
-                        .padding(.top, 50)
-                        .padding(.trailing, -2)
-                        .zIndex(1)
-                        .transition(.scale.combined(with: .opacity))
-                }
-                OwlMark(size: 62, happy: current >= 0.5 || owlTaps > 0, bodyColor: StickerTone.yellow.fill,
-                        eyeColor: StickerTone.indigo.fill, pupilColor: StickerTone.yellow.fill,
-                        bellyColor: Color.owlBelly, celebrate: secret, reactsToTap: false)
-                    .rotationEffect(.degrees(8))
-                    .onTapGesture(perform: pokeOwl)
-                    .overlay { SparkleBurst(trigger: secret, radius: CGSize(width: 110, height: 90), count: 14) }
-            }
-        }
-        .padding(20)
-        .background(StickerTone.indigo.fill.shadow(.drop(color: StickerTone.indigo.shadow, radius: 18, y: 10)),
-                    in: .rect(cornerRadius: Radius.hero, style: .continuous))
-        .overlay(alignment: .topLeading) {
-            SparkleDot(color: StickerTone.pink.fill, size: 14)
-                .padding(.leading, 236)
-                .padding(.top, 22)
-                .allowsHitTesting(false)
-        }
     }
 
     /// A small secret: poke the owl five times.
@@ -243,7 +182,7 @@ struct InsightsView: View {
         }()
         return VStack(alignment: .leading, spacing: 12) {
             HStack {
-                MonoCaps(String(localized: "Every day, \(Self.weeks) weeks"), color: Self.mintInk)
+                SectionCaps(title: String(localized: "Every day"))
                 Spacer()
                 HStack(spacing: 3) {
                     Text(String(localized: "Less")).font(.allo(.caption2, .bold))
@@ -301,7 +240,7 @@ struct InsightsView: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Self.mintWash, in: .rect(cornerRadius: 30, style: .continuous))
+        .background(Color.surface, in: .rect(cornerRadius: 30, style: .continuous))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(String(localized: "Activity over the last \(Self.weeks) weeks"))
         .accessibilityValue(caption)
@@ -309,10 +248,10 @@ struct InsightsView: View {
 
     static func greenScale(_ level: Double) -> Color {
         switch level {
-        case ..<0.3: Color(hex: 0xB8F7DC)
-        case ..<0.55: Color(hex: 0x7EF0C2)
-        case ..<0.8: Color(hex: 0x4DF2B0)
-        default: Color(hex: 0x12C985)
+        case ..<0.3: Color(hex: 0xBDEBD2)
+        case ..<0.55: Color(hex: 0x7FDCAB)
+        case ..<0.8: Color(hex: 0x34C77F)
+        default: Color(hex: 0x12804F)
         }
     }
 
@@ -476,134 +415,11 @@ private struct RangePicker: View {
         }
         .padding(4)
         .background(Color.surface, in: .capsule)
-        .overlay(Capsule().strokeBorder(Color.hairline, lineWidth: 1.5))
         .sovaFeedback(.selection, trigger: selection)
     }
 }
 
 // MARK: - Pieces
-
-/// The headline numbers side by side on one calm card, each in its own
-/// color, divided by fine lines.
-private struct StatStrip: View {
-    struct Item: Identifiable {
-        let value: String
-        let unit: String?
-        let label: String
-        let color: Color
-        var id: String { label }
-    }
-
-    let items: [Item]
-
-    var body: some View {
-        HStack(spacing: 0) {
-            ForEach(Array(items.enumerated()), id: \.element.id) { position, item in
-                if position > 0 {
-                    Rectangle().fill(Color.hairline).frame(width: 1.5).padding(.vertical, 6)
-                }
-                VStack(spacing: 4) {
-                    HStack(alignment: .firstTextBaseline, spacing: 0) {
-                        Text(item.value)
-                            .font(.hero(30, weight: .heavy))
-                            .tracking(-1.2)
-                            .contentTransition(.numericText())
-                        if let unit = item.unit {
-                            Text(unit).font(.hero(15, weight: .heavy)).opacity(0.6)
-                        }
-                    }
-                    .foregroundStyle(item.color)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                    MonoCaps(item.label, size: 10)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                }
-                .frame(maxWidth: .infinity)
-                .accessibilityElement(children: .combine)
-            }
-        }
-        .padding(.vertical, 16)
-        .padding(.horizontal, 4)
-        .cardBackground()
-    }
-}
-
-/// One fun fact about how you work, on a white card with a sticker icon.
-private struct FunFact: View {
-    let symbol: String
-    let tone: StickerTone
-    let title: String
-    let value: String
-    let detail: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Image(systemName: symbol)
-                .font(.system(size: 16, weight: .bold))
-                .foregroundStyle(tone.deep)
-                .frame(width: 36, height: 36)
-                .background(tone.fill, in: .rect(cornerRadius: 12, style: .continuous))
-                .rotationEffect(.degrees(-6))
-            MonoCaps(title)
-            Text(value)
-                .font(.allo(size: 22, weight: .heavy, relativeTo: .title3))
-                .tracking(-0.6)
-                .foregroundStyle(Color.ink)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            Text(detail)
-                .font(.allo(.footnote, .semibold))
-                .foregroundStyle(Color.inkSecondary)
-                .lineLimit(2)
-        }
-        .surface(cornerRadius: 26, padding: 16)
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// Seven fat capsules, one per day, on the indigo card. Today is yellow.
-/// They grow in when the screen appears.
-private struct WeekBars: View {
-    let values: [(Date, Int)]
-    @State private var grown = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        let peak = max(values.map(\.1).max() ?? 1, 1)
-        HStack(alignment: .bottom, spacing: 8) {
-            ForEach(Array(values.enumerated()), id: \.offset) { position, item in
-                let day = item.0
-                let count = item.1
-                let isToday = day.isSameDay(as: .now)
-                VStack(spacing: 6) {
-                    if count > 0 {
-                        Text("\(count)")
-                            .font(.allo(size: 11, weight: .heavy, relativeTo: .caption2).monospacedDigit())
-                            .foregroundStyle(isToday ? StickerTone.yellow.fill : Color.white.opacity(0.7))
-                            .opacity(grown ? 1 : 0)
-                    }
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(isToday ? StickerTone.yellow.fill : Color.white.opacity(count == 0 ? 0.18 : 0.9))
-                        .frame(height: grown ? max(14, 80 * Double(count) / Double(peak)) : 14)
-                        .frame(maxWidth: .infinity)
-                        .animation(.spring(response: 0.6, dampingFraction: 0.72).delay(Double(position) * 0.04), value: grown)
-                    Text(Weekdays.letter(day.weekday))
-                        .font(.allo(size: 10.5, weight: .heavy, relativeTo: .caption2))
-                        .opacity(isToday ? 1 : 0.55)
-                }
-            }
-        }
-        .frame(height: 124, alignment: .bottom)
-        .animation(.spring(response: 0.6, dampingFraction: 0.8), value: values.map(\.1))
-        .onAppear {
-            if reduceMotion { grown = true } else { withAnimation { grown = true } }
-        }
-        .accessibilityElement()
-        .accessibilityLabel("This week")
-        .accessibilityValue(values.map { "\($0.1)" }.joined(separator: ", "))
-    }
-}
 
 /// A ritual's consistency as a bar in its own color, with a medal for the
 /// top three.
@@ -645,74 +461,20 @@ private struct ConsistencyRow: View {
     }
 }
 
-// MARK: - Badges
-
-/// Little achievements to collect. Locked ones show how to earn them.
-// MARK: - The week, in the onboarding style
-
-/// "You kept 82% of your rituals." with the highlighter on the number and
-/// a proud owl beside it.
-private struct KeptHero: View {
-    let current: Double
-    let delta: Int
-    let canCompare: Bool
-    let hasHistory: Bool
-    let rangeName: String
-    let owlHappy: Bool
-    let secret: Int
-    let onOwl: () -> Void
-
-    private var line: String {
-        guard hasHistory else { return String(localized: "Your story\n*starts today*.") }
-        let percent: Int = Int((current * 100).rounded())
-        return String(localized: "You kept\n*\(percent)%* of your\nrituals.")
-    }
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 8) {
-            VStack(alignment: .leading, spacing: 10) {
-                Text.marked(line)
-                    .font(.hero(40, weight: .heavy))
-                    .tracking(-1.8)
-                    .foregroundStyle(Color.ink)
-                    .textRenderer(MarkerRenderer(color: StickerTone.yellow.fill))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .contentTransition(.numericText(value: current))
-                if hasHistory {
-                    Text(canCompare ? (delta >= 0 ? String(localized: "↑ \(delta)% vs the \(rangeName) before")
-                                                  : String(localized: "↓ \(-delta)% vs the \(rangeName) before"))
-                                    : String(localized: "Over the last \(rangeName)"))
-                        .font(.allo(size: 14, weight: .heavy, relativeTo: .footnote))
-                        .foregroundStyle(canCompare ? (delta >= 0 ? Color.positive : Color.alertInk) : Color.inkSecondary)
-                }
-            }
-            Spacer(minLength: 0)
-            OwlMark(size: 76, happy: owlHappy, bodyColor: StickerTone.yellow.fill, eyeColor: StickerTone.indigo.fill,
-                    pupilColor: StickerTone.yellow.fill, bellyColor: Color.owlBelly, celebrate: secret, reactsToTap: false)
-                .rotationEffect(.degrees(8))
-                .onTapGesture(perform: onOwl)
-                .overlay { SparkleBurst(trigger: secret, radius: CGSize(width: 110, height: 90), count: 14) }
-                .accessibilityHidden(true)
-        }
-        .padding(.horizontal, 4)
-        .padding(.vertical, 6)
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// One number as a flat sticker in its color.
+/// One big number on a solid block.
 private struct StatSticker: View {
     let label: String
     let value: String
     let tone: StickerTone
 
     var body: some View {
+        let harmony = Harmony.tone(tone)
         VStack(alignment: .leading, spacing: 2) {
-            MonoCaps(label, color: tone.deep.opacity(0.75), size: 10)
+            MonoCaps(label, color: harmony.ink, size: 12)
             Text(value)
-                .font(.hero(30, weight: .heavy))
-                .tracking(-1.2)
-                .foregroundStyle(tone.deep)
+                .font(.hero(38, weight: .heavy))
+                .tracking(-1.8)
+                .foregroundStyle(harmony.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .contentTransition(.numericText())
@@ -720,53 +482,8 @@ private struct StatSticker: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(tone.fill, in: .rect(cornerRadius: Radius.tile, style: .continuous))
+        .background(harmony.bg, in: .rect(cornerRadius: Radius.tile, style: .continuous))
         .accessibilityElement(children: .combine)
-    }
-}
-
-/// The last seven days as fat indigo columns; today is yellow.
-private struct WeekColumns: View {
-    let values: [(Date, Int)]
-    @State private var grown = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        let peak: Int = max(values.map(\.1).max() ?? 1, 1)
-        VStack(alignment: .leading, spacing: 12) {
-            MonoCaps(String(localized: "Last 7 days"), color: Color.ink.opacity(0.55))
-            HStack(alignment: .bottom, spacing: 10) {
-                ForEach(Array(values.enumerated()), id: \.offset) { index, item in
-                    column(day: item.0, count: item.1, peak: peak, isToday: index == values.count - 1)
-                }
-            }
-            .frame(height: 130)
-        }
-        .padding(18)
-        .cardBackground()
-        .onAppear {
-            withAnimation(reduceMotion ? nil : .spring(response: 0.7, dampingFraction: 0.75).delay(0.15)) { grown = true }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(String(localized: "Last 7 days"))
-    }
-
-    private func column(day: Date, count: Int, peak: Int, isToday: Bool) -> some View {
-        let share: CGFloat = CGFloat(count) / CGFloat(peak)
-        return VStack(spacing: 6) {
-            GeometryReader { geo in
-                VStack {
-                    Spacer(minLength: 0)
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(isToday ? StickerTone.yellow.fill : StickerTone.indigo.fill)
-                        .frame(height: max(8, geo.size.height * (grown ? share : 0.06)))
-                }
-            }
-            Text(day.formatted(.dateTime.weekday(.narrow)))
-                .font(.allo(size: 11, weight: .heavy, relativeTo: .caption2))
-                .foregroundStyle(isToday ? Color.ink : Color.inkSecondary)
-        }
-        .frame(maxWidth: .infinity)
     }
 }
 
@@ -781,7 +498,6 @@ private struct FactChip: View {
             .padding(.horizontal, 16)
             .frame(height: 44)
             .background(Color.surface, in: .capsule)
-            .overlay(Capsule().strokeBorder(Color.hairline, lineWidth: 1.5))
     }
 }
 

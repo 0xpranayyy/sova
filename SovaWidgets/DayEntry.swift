@@ -23,6 +23,19 @@ struct TaskRowItem: Identifiable {
     let overdue: Bool
 }
 
+/// A line in a widget's list.
+enum AgendaItem: Identifiable {
+    case task(TaskRowItem)
+    case ritual(RitualItem)
+
+    var id: String {
+        switch self {
+        case .task(let task): "task-" + task.id
+        case .ritual(let ritual): "ritual-" + ritual.id
+        }
+    }
+}
+
 struct NextItem {
     let title: String
     let time: Date?
@@ -49,14 +62,48 @@ struct DayEntry: TimelineEntry {
     var ritualsDone: Int { rituals.filter(\.done).count }
     var openTasks: Int { tasks.filter { !$0.done }.count }
 
+    /// The poster's color follows the time of day, as on Today.
+    var part: DayPart { DayPart.at(date) }
+
+    /// "Morning, Alex.", or just the greeting without a name.
     var greeting: String {
+        let named = !name.isEmpty
         let base: String = switch Calendar.current.component(.hour, from: date) {
-        case 5..<12: String(localized: "Good morning")
-        case 12..<17: String(localized: "Good afternoon")
-        case 17..<22: String(localized: "Good evening")
+        case 5..<12: named ? String(localized: "Morning") : String(localized: "Good morning")
+        case 12..<17: named ? String(localized: "Afternoon") : String(localized: "Good afternoon")
+        case 17..<22: named ? String(localized: "Evening") : String(localized: "Good evening")
         default: String(localized: "Still up")
         }
-        return name.isEmpty ? base : base + ", " + name
+        return (named ? base + ", " + name : base) + "."
+    }
+
+    var left: Int { max(0, total - done) }
+
+    /// The poster's headline: what's left.
+    var headline: String {
+        if total == 0 { return String(localized: "A clear day.") }
+        if allDone { return String(localized: "All done.") }
+        return left == 1 ? String(localized: "1 thing to go.") : String(localized: "\(left) things to go.")
+    }
+
+    /// The headline over two short lines, for the small posters.
+    var shortHeadline: String {
+        if total == 0 { return String(localized: "Clear\nday.") }
+        if allDone { return String(localized: "All\ndone.") }
+        return String(localized: "\(left) to\ngo.")
+    }
+
+    var progressText: String {
+        total == 0 ? String(localized: "Nothing planned") : String(localized: "\(done) of \(total) done")
+    }
+
+    /// What to show in a list: open tasks, then rituals still to keep, then
+    /// what's already done.
+    func agenda(_ limit: Int, withRituals: Bool = true) -> [AgendaItem] {
+        let open: [AgendaItem] = tasks.filter { !$0.done }.map { .task($0) }
+        let keep: [AgendaItem] = withRituals ? rituals.filter { !$0.done }.map { .ritual($0) } : []
+        let finished: [AgendaItem] = tasks.filter(\.done).map { .task($0) }
+        return Array((open + keep + finished).prefix(limit))
     }
 
     /// What the widget gallery shows before there's real data.
@@ -169,12 +216,12 @@ struct DayProvider: TimelineProvider {
         Task { @MainActor in
             let entry = DaySnapshot.make()
             // Refresh at midnight, just after the next timed task, and at the
-            // top of the next greeting (morning, afternoon, evening).
+            // top of the next greeting or color (dawn, day, dusk, night).
             var refresh = Date.now.startOfDay.adding(days: 1)
             if let time = entry.next?.time, time > .now, time < refresh {
                 refresh = time.addingTimeInterval(60)
             }
-            for hour in [5, 12, 17, 22] {
+            for hour in [5, 8, 12, 17, 20, 22] {
                 if let mark = Calendar.current.date(bySettingHour: hour, minute: 0, second: 0, of: .now),
                    mark > .now, mark < refresh {
                     refresh = mark

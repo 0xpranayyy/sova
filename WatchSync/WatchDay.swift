@@ -17,6 +17,7 @@ struct WatchDay: Codable, Equatable {
     var tasks: [WatchTask]
 
     var progress: Double { total == 0 ? 0 : Double(done) / Double(total) }
+    var left: Int { max(0, total - done) }
     var allDone: Bool { total > 0 && done == total }
     /// The snapshot is from an earlier day: show it as stale, not as today.
     var isFromToday: Bool { Calendar.current.isDateInToday(date) }
@@ -24,14 +25,24 @@ struct WatchDay: Codable, Equatable {
     static let empty = WatchDay(date: .distantPast, name: "", done: 0, total: 0, streak: 0,
                                 next: nil, rituals: [], tasks: [])
 
-    /// Recounts done and total after the Watch ticks something itself.
-    mutating func recount() {
-        done = tasks.filter(\.done).count + rituals.filter(\.done).count
-        total = tasks.count + rituals.count
+    /// Finds the next open thing after the Watch ticks something itself: the
+    /// first open task (the iPhone sends them in order), then a ritual.
+    mutating func refreshNext() {
+        if let id = next?.id, tasks.contains(where: { $0.id == id && !$0.done })
+            || rituals.contains(where: { $0.id == id && !$0.done }) { return }
+        if let task = tasks.first(where: { !$0.done }) {
+            next = WatchNext(id: task.id, title: task.title, time: task.time)
+        } else if let ritual = rituals.first(where: { !$0.done }) {
+            next = WatchNext(id: ritual.id, title: ritual.title, time: nil)
+        } else {
+            next = nil
+        }
     }
 }
 
 struct WatchNext: Codable, Equatable {
+    /// The task or ritual it stands for. Missing in days stored by 1.0.
+    var id: String? = nil
     var title: String
     var time: Date?
 }

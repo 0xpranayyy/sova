@@ -10,7 +10,7 @@ struct Checkbox: View {
     var size: CGFloat = 28
     var emphasized = false
     /// The tick's color (a tone's fill color).
-    var checkColor: Color = .white
+    var checkColor: Color = .inkInverse
 
     var body: some View {
         let radius = round ? size / 2 : size * 0.32
@@ -55,7 +55,7 @@ struct CheckButton: View {
     var size: CGFloat = 28
     var emphasized = false
     /// The tick's color (a tone's fill color).
-    var checkColor: Color = .white
+    var checkColor: Color = .inkInverse
     var label: String = ""
     var action: () -> Void
 

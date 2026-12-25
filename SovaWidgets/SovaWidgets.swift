@@ -21,8 +21,10 @@ struct TodayWidget: Widget {
             TodayWidgetView(entry: entry)
         }
         .configurationDisplayName("Today")
-        .description("Your day's progress, with the owl.")
+        .description("What's left today, with the owl.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
+        // The posters run to the edge.
+        .contentMarginsDisabled()
     }
 }
 
@@ -45,107 +47,68 @@ struct TodayWidgetView: View {
         }
     }
 
-    private var countText: String {
-        entry.total == 0 ? String(localized: "A clear day")
-                         : String(localized: "\(entry.done) of \(entry.total)")
-    }
+    private var harmony: Harmony { entry.part.harmony }
 
-    private var dayText: String {
-        entry.date.formatted(.dateTime.weekday(.abbreviated).day())
-    }
-
-    // MARK: Small: the owl on its stage
+    // MARK: Small: what's left, and the owl over the edge
 
     private var small: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline) {
-                WidgetCaps(String(localized: "Today"))
-                Spacer(minLength: 4)
-                WidgetCaps(dayText, color: .white.opacity(0.55), size: 10)
-            }
-            Spacer(minLength: 0)
-            HStack {
-                Spacer()
-                OwlRing(progress: entry.progress, happy: entry.allDone, size: 86)
-                Spacer()
-            }
-            Spacer(minLength: 0)
-            HStack(alignment: .center, spacing: 4) {
-                StickerPill(text: entry.allDone ? String(localized: "All done!") : countText,
-                            tone: entry.allDone ? .mint : .yellow, tilt: -4, size: 12)
-                Spacer(minLength: 0)
-                if entry.streak > 1 {
-                    StickerPill(text: "\(entry.streak)", tone: .pink, symbol: "flame.fill", tilt: 5, size: 11)
+        GeometryReader { geo in
+            let w: CGFloat = geo.size.width, h: CGFloat = geo.size.height
+            ZStack(alignment: .topLeading) {
+                PeekingThing(item: entry.allDone ? nil : entry.agenda(1).first, poster: entry.part.tone, width: w * 0.27)
+                    .position(x: w * 0.23, y: h * 0.96)
+                PeekingOwl(size: w * 0.6, happy: entry.allDone, harmony: harmony)
+                    .position(x: w * 0.68, y: h * 0.88)
+                VStack(alignment: .leading, spacing: 1) {
+                    PosterText(text: entry.progressText, size: 13, harmony: harmony, heavy: false)
+                    PosterText(text: entry.shortHeadline, size: w * 0.23, harmony: harmony)
                 }
+                .padding(.leading, 16)
+                .padding(.top, 13)
             }
+            .frame(width: w, height: h)
+            .clipped()
         }
-        .containerBackground(for: .widget) {
-            ZStack {
-                StageBackground()
-                GeometryReader { geo in
-                    WidgetSparkle(tone: .pink, size: 13).position(x: geo.size.width - 24, y: geo.size.height * 0.36)
-                    WidgetSparkle(tone: .mint, size: 10).position(x: 24, y: geo.size.height * 0.46)
-                    WidgetSparkle(tone: .yellow, size: 8).position(x: geo.size.width * 0.72, y: geo.size.height * 0.2)
-                }
-            }
-        }
+        .containerBackground(for: .widget) { harmony.bg }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(String(localized: "Today: \(entry.done) of \(entry.total) done"))
     }
 
-    // MARK: Medium: the owl and what's next
+    // MARK: Medium: the same poster, with what's next on a sheet beside it
 
     private var medium: some View {
-        HStack(spacing: 16) {
-            ZStack(alignment: .bottomTrailing) {
-                OwlRing(progress: entry.progress, happy: entry.allDone, size: 118)
-                if entry.streak > 1 {
-                    StickerPill(text: "\(entry.streak)", tone: .pink, symbol: "flame.fill", tilt: 8, size: 11)
-                        .offset(x: 6, y: 2)
+        GeometryReader { geo in
+            let w: CGFloat = geo.size.width, h: CGFloat = geo.size.height
+            let side: CGFloat = w * 0.39
+            let items = entry.agenda(3)
+            ZStack(alignment: .topLeading) {
+                PeekingOwl(size: side * 0.72, happy: entry.allDone, harmony: harmony)
+                    .position(x: side * 0.56, y: h * 0.9)
+                VStack(alignment: .leading, spacing: 1) {
+                    PosterText(text: entry.progressText, size: 13, harmony: harmony, heavy: false)
+                    PosterText(text: entry.shortHeadline, size: 34, harmony: harmony)
                 }
+                .padding(.leading, 16)
+                .padding(.top, 13)
+                .frame(width: side + 8, alignment: .leading)
+                VStack(alignment: .leading, spacing: 5) {
+                    if items.isEmpty {
+                        QuietNote(allDone: entry.allDone)
+                    } else {
+                        ForEach(items) { AgendaLine(item: $0, height: min(40, (h - 34) / 3)) }
+                    }
+                }
+                .padding(.horizontal, 11)
+                .frame(width: w - side, height: h)
+                .background {
+                    WidgetSheet(shape: UnevenRoundedRectangle(topLeadingRadius: 28, bottomLeadingRadius: 28, style: .continuous))
+                }
+                .offset(x: side)
             }
-
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .firstTextBaseline) {
-                    WidgetCaps(entry.allDone ? String(localized: "All done") : String(localized: "Up next"))
-                    Spacer(minLength: 4)
-                    WidgetCaps(dayText, color: .white.opacity(0.55), size: 10)
-                }
-                Spacer(minLength: 6)
-                Text(headline)
-                    .font(.allo(size: 20, weight: .heavy))
-                    .tracking(-0.6)
-                    .foregroundStyle(.white)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.8)
-                if let time = entry.next?.time, !entry.allDone {
-                    StickerPill(text: time.formatted(date: .omitted, time: .shortened),
-                                tone: .yellow, symbol: "clock.fill", tilt: -3, size: 12)
-                        .padding(.top, 7)
-                }
-                Spacer(minLength: 8)
-                ProgressSegments(done: entry.done, total: entry.total)
-                Text(entry.total == 0 ? String(localized: "Nothing planned yet")
-                                      : String(localized: "\(entry.done) of \(entry.total) done"))
-                    .font(.allo(size: 11, weight: .heavy).monospacedDigit())
-                    .foregroundStyle(.white.opacity(0.6))
-                    .padding(.top, 5)
-            }
+            .frame(width: w, height: h)
+            .clipped()
         }
-        .containerBackground(for: .widget) {
-            ZStack {
-                StageBackground()
-                GeometryReader { geo in
-                    WidgetSparkle(tone: .yellow, size: 9).position(x: geo.size.width * 0.37, y: 18)
-                    WidgetSparkle(tone: .mint, size: 11).position(x: 18, y: geo.size.height - 22)
-                }
-            }
-        }
-    }
-
-    private var headline: String {
-        if entry.allDone { return String(localized: "Whole day, done!") }
-        return entry.next?.title ?? String(localized: "A clear day")
+        .containerBackground(for: .widget) { harmony.bg }
     }
 
     // MARK: Lock Screen
@@ -170,11 +133,10 @@ struct TodayWidgetView: View {
                 .frame(width: 40, height: 40)
                 .widgetAccentable()
             VStack(alignment: .leading, spacing: 0) {
-                Text(entry.allDone ? String(localized: "ALL DONE") : String(localized: "UP NEXT"))
-                    .font(.allo(size: 10, weight: .heavy))
-                    .tracking(1.2)
+                Text(entry.allDone ? String(localized: "All done") : String(localized: "Up next"))
+                    .font(.allo(size: 12, weight: .semibold))
                     .widgetAccentable()
-                Text(entry.allDone ? String(localized: "Whole day, done!") : (entry.next?.title ?? String(localized: "A clear day")))
+                Text(entry.allDone ? String(localized: "Enjoy your evening") : (entry.next?.title ?? String(localized: "A clear day")))
                     .font(.allo(size: 15, weight: .heavy))
                     .lineLimit(1)
                 Text(lockSubtitle)
@@ -196,6 +158,22 @@ struct TodayWidgetView: View {
     }
 }
 
+/// What the list says when there's nothing in it.
+struct QuietNote: View {
+    let allDone: Bool
+
+    var body: some View {
+        Text(allDone ? String(localized: "Everything's done. Go enjoy your day.")
+                     : String(localized: "Nothing to do. Add a task in Sova."))
+            .font(.allo(size: 16, weight: .heavy))
+            .tracking(-0.4)
+            .foregroundStyle(Color.ink)
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 6)
+    }
+}
+
 // MARK: - My Day (large): the whole day on one widget
 
 struct DayWidget: Widget {
@@ -212,132 +190,58 @@ struct DayWidget: Widget {
 
 struct DayWidgetView: View {
     let entry: DayEntry
-    @Environment(\.widgetIsFullColor) private var fullColor
-
-    private var maxRows: Int { entry.rituals.isEmpty ? 4 : 3 }
 
     var body: some View {
-        VStack(spacing: 0) {
-            stage
-            list
-        }
-        .containerBackground(for: .widget) { PaperBackground() }
-    }
-
-    // The indigo stage up top, with soft round bottom corners like a sticker.
-    private var stage: some View {
-        HStack(alignment: .center, spacing: 16) {
-            OwlRing(progress: entry.progress, happy: entry.allDone, size: 108)
-
-            VStack(alignment: .leading, spacing: 0) {
-                WidgetCaps(entry.date.formatted(.dateTime.weekday(.wide).day().month(.abbreviated)), size: 10)
-                Text(entry.allDone ? String(localized: "Day done!") : entry.greeting)
-                    .font(.allo(size: 22, weight: .heavy))
-                    .tracking(-0.7)
-                    .foregroundStyle(entry.allDone ? StickerTone.yellow.fill : .white)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.65)
-                    .padding(.top, 4)
-                HStack(spacing: 6) {
-                    StickerPill(text: entry.total == 0 ? String(localized: "A clear day")
-                                                       : String(localized: "\(entry.done) of \(entry.total) done"),
-                                tone: entry.allDone ? .mint : .yellow, tilt: -3, size: 12)
-                    if entry.streak > 1 {
-                        StickerPill(text: String(localized: "\(entry.streak) days"), tone: .pink,
-                                    symbol: "flame.fill", tilt: 4, size: 11)
+        let harmony = entry.part.harmony
+        let rituals = Array(entry.rituals.prefix(4))
+        // Rituals have their own row, so the list is tasks alone.
+        let items = entry.agenda(3, withRituals: false)
+        GeometryReader { geo in
+            let w: CGFloat = geo.size.width, h: CGFloat = geo.size.height
+            let edge: CGFloat = h * 0.4
+            ZStack(alignment: .topLeading) {
+                PeekingThing(item: entry.allDone ? nil : entry.agenda(1).first, poster: entry.part.tone, width: 62)
+                    .position(x: w * 0.55, y: edge - 14)
+                PeekingOwl(size: 122, happy: entry.allDone, harmony: harmony)
+                    .position(x: w * 0.8, y: edge - 24)
+                VStack(alignment: .leading, spacing: 2) {
+                    PosterText(text: entry.date.formatted(.dateTime.weekday(.wide).day().month(.abbreviated)),
+                               size: 13, harmony: harmony, heavy: false)
+                    PosterText(text: entry.greeting + "\n" + entry.headline, size: 29, harmony: harmony)
+                    WeekDots(week: entry.week, harmony: harmony, end: entry.date)
+                        .padding(.top, 8)
+                }
+                .padding(.horizontal, 18)
+                .padding(.top, 15)
+                VStack(spacing: 7) {
+                    if items.isEmpty {
+                        QuietNote(allDone: entry.allDone).frame(maxHeight: .infinity)
+                    } else {
+                        ForEach(items) { AgendaLine(item: $0, height: 36) }
+                    }
+                    if rituals.isEmpty {
+                        Spacer(minLength: 0)
+                    } else {
+                        HStack(spacing: 7) {
+                            ForEach(rituals) { RitualTile(item: $0, symbolSize: 24, nameSize: 12, nameHeight: 27) }
+                        }
+                        .frame(maxHeight: 88)
+                        .frame(maxHeight: .infinity, alignment: .bottom)
                     }
                 }
-                .padding(.top, 9)
-                Spacer(minLength: 8)
-                WeekBars(week: entry.week, today: (entry.week.last ?? nil) ?? 0, height: 22, end: entry.date)
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 18)
-        .padding(.top, 18)
-        .padding(.bottom, 16)
-        .frame(maxWidth: .infinity)
-        .frame(height: 164)
-        .background {
-            UnevenRoundedRectangle(bottomLeadingRadius: 26, bottomTrailingRadius: 26, style: .continuous)
-                .fill(fullColor ? AnyShapeStyle(StickerTone.indigo.fill) : AnyShapeStyle(Color.primary.opacity(0.1)))
-                .overlay {
-                    if fullColor {
-                        UnevenRoundedRectangle(bottomLeadingRadius: 26, bottomTrailingRadius: 26, style: .continuous)
-                            .fill(RadialGradient(colors: [Color.white.opacity(0.14), .clear],
-                                                 center: UnitPoint(x: 0.15, y: -0.2), startRadius: 0, endRadius: 240))
-                    }
-                }
-                .overlay {
-                    GeometryReader { geo in
-                        WidgetSparkle(tone: .pink, size: 13).position(x: geo.size.width - 22, y: 26)
-                        WidgetSparkle(tone: .yellow, size: 9).position(x: geo.size.width - 46, y: 56)
-                        WidgetSparkle(tone: .mint, size: 10).position(x: 128, y: geo.size.height - 14)
-                    }
-                }
-        }
-    }
-
-    private var list: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline) {
-                WidgetCaps(String(localized: "Up next"), color: Color.inkSecondary, size: 10)
-                Spacer()
-                if entry.openTasks > 0 {
-                    WidgetCaps(String(localized: "\(entry.openTasks) left"), color: Color.inkTertiary, size: 10)
-                }
-            }
-            .padding(.bottom, 4)
-
-            if entry.tasks.isEmpty {
-                HStack(spacing: 8) {
-                    Image(systemName: "sparkles")
-                        .foregroundStyle(StickerTone.orange.fill)
-                        .widgetAccentable()
-                    Text(entry.allDone ? String(localized: "Everything's done. Go enjoy your evening.")
-                                       : String(localized: "No tasks today. Add one in Sova."))
-                        .font(.allo(size: 14, weight: .bold))
-                        .foregroundStyle(Color.inkSecondary)
-                        .lineLimit(2)
-                }
-                .frame(height: 34)
-            } else {
-                VStack(spacing: 0) {
-                    ForEach(Array(entry.tasks.prefix(maxRows).enumerated()), id: \.element.id) { index, task in
-                        if index > 0 { Rectangle().fill(Color.hairline).frame(height: 1).padding(.leading, 40) }
-                        TaskLine(task: task)
-                    }
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 2)
+                .padding(.horizontal, 13)
+                .padding(.top, 14)
+                .padding(.bottom, 13)
+                .frame(width: w, height: h - edge)
                 .background {
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .fill(fullColor ? Color.surface.shadow(.drop(color: Color.night.opacity(0.06), radius: 8, y: 4))
-                                        : Color.primary.opacity(0.06).shadow(.drop(color: .clear, radius: 0)))
+                    WidgetSheet(shape: UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28, style: .continuous))
                 }
+                .offset(y: edge)
             }
-
-            Spacer(minLength: 6)
-
-            if !entry.rituals.isEmpty {
-                HStack(alignment: .center, spacing: 9) {
-                    ForEach(entry.rituals.prefix(6)) { item in
-                        RitualDot(item: item, size: 36)
-                    }
-                    Spacer(minLength: 4)
-                    VStack(alignment: .trailing, spacing: 1) {
-                        WidgetCaps(String(localized: "Rituals"), color: Color.inkTertiary, size: 9)
-                        Text("\(entry.ritualsDone)/\(entry.rituals.count)")
-                            .font(.allo(size: 15, weight: .heavy).monospacedDigit())
-                            .foregroundStyle(Color.ink)
-                    }
-                }
-            }
+            .frame(width: w, height: h)
+            .clipped()
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 12)
-        .padding(.bottom, 16)
-        .frame(maxHeight: .infinity, alignment: .top)
+        .containerBackground(for: .widget) { harmony.bg }
     }
 }
 
@@ -351,6 +255,7 @@ struct RitualsWidget: Widget {
         .configurationDisplayName("Rituals")
         .description("Tick off today's rituals right from your Home Screen.")
         .supportedFamilies([.systemMedium, .systemLarge])
+        .contentMarginsDisabled()
     }
 }
 
@@ -360,81 +265,70 @@ struct RitualsWidgetView: View {
 
     private var isLarge: Bool { family == .systemLarge }
 
+    /// White text on the navy panel rituals have on Today.
+    private var harmony: Harmony {
+        Harmony(bg: .panel, top: .panel, pill: Harmony.night.pill, soft: .panel, ink: .white, mute: Color.white.opacity(0.8),
+                accent: StickerTone.yellow.fill, isDark: true)
+    }
+
     var body: some View {
         let items = Array(entry.rituals.prefix(isLarge ? 9 : 4))
-        let allDone = !entry.rituals.isEmpty && entry.ritualsDone == entry.rituals.count
-        VStack(alignment: .leading, spacing: isLarge ? 14 : 10) {
-            HStack(alignment: .center, spacing: 10) {
-                VStack(alignment: .leading, spacing: 3) {
-                    WidgetCaps(String(localized: "Rituals"), color: Color.inkSecondary, size: 10)
-                    Text(items.isEmpty ? String(localized: "Nothing today")
-                         : allDone ? String(localized: "All kept today!")
-                         : String(localized: "\(entry.ritualsDone) of \(entry.rituals.count) kept"))
-                        .font(.allo(size: isLarge ? 21 : 18, weight: .heavy))
-                        .tracking(-0.5)
-                        .foregroundStyle(Color.ink)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+        let allDone: Bool = !items.isEmpty && entry.ritualsDone == entry.rituals.count
+        let columns: Int = !isLarge ? max(items.count, 1) : items.count <= 4 ? 2 : 3
+        let rows: Int = max(1, (items.count + columns - 1) / columns)
+        GeometryReader { geo in
+            let w: CGFloat = geo.size.width, h: CGFloat = geo.size.height
+            let header: CGFloat = isLarge ? 104 : 58
+            ZStack(alignment: .topLeading) {
+                PeekingOwl(size: isLarge ? 104 : 66, happy: allDone, harmony: harmony, disc: false)
+                    .position(x: w - (isLarge ? 74 : 52), y: header - (isLarge ? 26 : 14))
+                VStack(alignment: .leading, spacing: 0) {
+                    if isLarge {
+                        PosterText(text: entry.streak > 1 ? String(localized: "\(entry.streak)-day streak") : String(localized: "Rituals"),
+                                   size: 14, harmony: harmony, heavy: false)
+                    }
+                    PosterText(text: headline(items: items, allDone: allDone), size: isLarge ? 40 : 27, harmony: harmony)
                 }
-                Spacer(minLength: 6)
-                if entry.streak > 1 {
-                    StickerPill(text: "\(entry.streak)", tone: .pink, symbol: "flame.fill", tilt: 4, size: 11)
-                }
-                Image(allDone ? "OwlHappy" : "Owl")
-                    .resizable()
-                    .widgetAccentedRenderingMode(.accentedDesaturated)
-                    .scaledToFit()
-                    .frame(height: isLarge ? 46 : 36)
-                    .rotationEffect(.degrees(6))
-                    .accessibilityHidden(true)
-            }
-
-            if items.isEmpty {
-                VStack(spacing: 6) {
-                    Spacer(minLength: 0)
-                    Text("A rest day. The owl approves.")
-                        .font(.allo(size: 15, weight: .heavy))
-                        .foregroundStyle(Color.inkSecondary)
-                    Text("Add rituals in Sova to tick them off here.")
-                        .font(.allo(size: 12, weight: .semibold))
-                        .foregroundStyle(Color.inkTertiary)
-                    Spacer(minLength: 0)
-                }
-                .frame(maxWidth: .infinity)
-            } else if isLarge {
-                Grid(horizontalSpacing: 9, verticalSpacing: 9) {
-                    ForEach(0..<3, id: \.self) { row in
-                        GridRow {
-                            ForEach(0..<3, id: \.self) { column in
-                                let index = row * 3 + column
-                                if index < items.count {
-                                    RitualTile(item: items[index], tilt: tilt(index), titleSize: 13)
-                                } else {
-                                    Color.clear
+                .padding(.leading, isLarge ? 20 : 17)
+                .padding(.top, isLarge ? 20 : 14)
+                .padding(.trailing, isLarge ? 130 : 96)
+                if items.isEmpty {
+                    PosterText(text: String(localized: "A rest day.\nThe owl approves."), size: 16, harmony: harmony, heavy: false)
+                        .padding(.horizontal, 18)
+                        .frame(width: w, height: h - header, alignment: .leading)
+                        .offset(y: header)
+                } else {
+                    Grid(horizontalSpacing: 8, verticalSpacing: 8) {
+                        ForEach(0..<rows, id: \.self) { row in
+                            GridRow {
+                                ForEach(0..<columns, id: \.self) { column in
+                                    let index: Int = row * columns + column
+                                    if index < items.count {
+                                        RitualTile(item: items[index], symbolSize: isLarge ? 34 : 28,
+                                                   nameSize: isLarge ? 14 : 13, nameHeight: isLarge ? 36 : 31)
+                                    } else {
+                                        Color.clear
+                                    }
                                 }
                             }
                         }
                     }
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 12)
+                    .frame(width: w, height: h - header)
+                    .offset(y: header)
                 }
-                .frame(maxHeight: .infinity)
-                ProgressSegments(done: entry.ritualsDone, total: entry.rituals.count,
-                                 fill: StickerTone.mint.fill, track: Color.ink.opacity(0.07), height: 6)
-            } else {
-                HStack(spacing: 8) {
-                    ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                        RitualTile(item: item, tilt: tilt(index), titleSize: 12)
-                    }
-                    ForEach(items.count..<4, id: \.self) { _ in Color.clear }
-                }
-                .frame(maxHeight: .infinity)
             }
+            .frame(width: w, height: h)
+            .clipped()
         }
-        .containerBackground(for: .widget) { PaperBackground() }
+        .containerBackground(for: .widget) { Color.panel }
     }
 
-    /// Stickers sit a little crooked, alternating.
-    private func tilt(_ index: Int) -> Double {
-        [-2, 1.5, -1, 2][index % 4]
+    private func headline(items: [RitualItem], allDone: Bool) -> String {
+        if items.isEmpty { return String(localized: "None today.") }
+        if allDone { return String(localized: "All kept.") }
+        return String(localized: "\(entry.rituals.count - entry.ritualsDone) left.")
     }
 }
 

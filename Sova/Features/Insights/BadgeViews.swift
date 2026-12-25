@@ -1,355 +1,391 @@
 import SwiftUI
 import SwiftData
 
-// MARK: - Stickers
+// Badges are cards to collect: the owl in a costume standing behind a white
+// label, on the badge's own color. Until it's earned, the card is grey, the
+// owl is a shadow, and a bar shows how close you are.
 
-/// A badge as a sticker: the full art when earned; when locked, the owl's
-/// faded silhouette in a dashed circle with a progress ring and a lock.
-struct BadgeSticker: View {
+// MARK: - The card
+
+struct BadgeCard: View {
     let badge: Badge
-    var size: CGFloat = 88
-    var tilt: Double = 0
+    var height: CGFloat = 152
+
+    private var label: CGFloat { 54 }
 
     var body: some View {
-        if badge.earned {
-            Image(badge.sticker)
-                .resizable()
-                .scaledToFit()
-                .frame(width: size, height: size)
-                .rotationEffect(.degrees(tilt))
-                .shadow(color: Color.night.opacity(0.18), radius: size * 0.07, y: size * 0.06)
-        } else {
-            locked
-        }
-    }
-
-    private var locked: some View {
-        ZStack {
-            Circle()
-                .stroke(Color.ink.opacity(0.07), lineWidth: size * 0.04)
-            if badge.progress > 0 {
-                Circle()
-                    .trim(from: 0, to: badge.progress)
-                    .stroke(StickerTone.indigo.fill, style: StrokeStyle(lineWidth: size * 0.04, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
+        let harmony = Harmony.tone(badge.tone)
+        ZStack(alignment: .bottom) {
+            badge.earned ? harmony.bg : Color.well
+            BadgeOwl(badge: badge)
+                .padding(.horizontal, 8)
+                .padding(.top, 9)
+                // Its feet, and the ground they stand on, are behind the label.
+                .padding(.bottom, label - 26)
+                .offset(y: -height * 0.75 * badge.lift)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(badge.title)
+                    .font(.allo(size: 14.5, weight: .heavy, relativeTo: .footnote))
+                    .tracking(-0.4)
+                    .foregroundStyle(badge.earned ? Color.ink : Color.inkSecondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                if badge.earned {
+                    Text(String(localized: "Earned"))
+                        .font(.allo(size: 12.5, weight: .semibold, relativeTo: .caption))
+                        .foregroundStyle(Color.positive)
+                } else if badge.progress > 0 {
+                    BadgeBar(progress: badge.progress, fill: Color.ink, track: Color.well).frame(height: 7)
+                        .padding(.vertical, 4)
+                } else {
+                    Text(badge.progressText)
+                        .font(.allo(size: 12.5, weight: .semibold, relativeTo: .caption))
+                        .foregroundStyle(Color.inkSecondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                }
             }
-            Circle()
-                .fill(Color.well)
-                .overlay(Circle().strokeBorder(Color.ink.opacity(0.12),
-                                               style: StrokeStyle(lineWidth: 1.5, dash: [4, 5])))
-                .padding(size * 0.1)
-            Image(badge.silhouette)
-                .renderingMode(.template)
-                .resizable()
-                .scaledToFit()
-                .foregroundStyle(Color.ink.opacity(0.16))
-                .padding(size * 0.22)
-            Image(systemName: "lock.fill")
-                .font(.system(size: size * 0.11, weight: .bold))
-                .foregroundStyle(Color.inkSecondary)
-                .frame(width: size * 0.28, height: size * 0.28)
-                .background(Color.surface, in: .circle)
-                .shadow(color: Color.night.opacity(0.12), radius: 3, y: 1)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+            .padding(.horizontal, 11)
+            .frame(maxWidth: .infinity, minHeight: label, alignment: .leading)
+            .background(Color.surface, in: .rect(cornerRadius: 18, style: .continuous))
         }
-        .frame(width: size, height: size)
+        .frame(height: height)
+        .clipShape(.rect(cornerRadius: 22, style: .continuous))
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(badge.title)
+        .accessibilityValue(badge.earned ? String(localized: "Earned")
+                                         : String(localized: "Locked, \(badge.progressText). \(badge.howTo)"))
     }
 }
 
-// MARK: - The sticker book
+/// The owl in its costume, or only its shadow until the badge is earned.
+struct BadgeOwl: View {
+    let badge: Badge
+    /// The shadow's color: page ink on a grey card, navy on a bright one.
+    var shade: Color = Color.ink.opacity(0.2)
 
-/// The badges as a sticker book: the next one you're close to on indigo,
-/// then a dotted page of stickers with how far along each locked one is.
+    var body: some View {
+        Image(badge.image)
+            .renderingMode(badge.earned ? .original : .template)
+            .resizable()
+            .scaledToFit()
+            .foregroundStyle(shade)
+            .accessibilityHidden(true)
+    }
+}
+
+/// How far along a badge is.
+struct BadgeBar: View {
+    let progress: Double
+    let fill: Color
+    let track: Color
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule().fill(track)
+                Capsule().fill(fill)
+                    .frame(width: progress <= 0 ? 0 : max(geo.size.height, geo.size.width * min(progress, 1)))
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+// MARK: - The collection
+
+/// All the badges on Insights: the one you're closest to, then every card.
+/// Tap any of them to see what it's for.
 struct BadgeShelf: View {
     let badges: [Badge]
-    let onTap: (Badge) -> Void
+    let streak: Int
+
+    @State private var open: Badge?
 
     var body: some View {
         let earned = badges.filter(\.earned).count
         VStack(alignment: .leading, spacing: 12) {
-            SectionCaps(title: String(localized: "Badges"), count: "\(earned) / \(badges.count)")
+            SectionCaps(title: String(localized: "Badges"), count: String(localized: "\(earned) of \(badges.count)"))
             if let next = Badge.next(in: badges) {
-                NextBadgeCard(badge: next).onTapGesture { onTap(next) }
+                Button { open = next } label: { NextBadgeCard(badge: next) }
+                    .buttonStyle(.pressable)
             }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 16) {
-                ForEach(Array(badges.enumerated()), id: \.element.id) { position, badge in
-                    Button { onTap(badge) } label: { cell(badge, position: position) }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+                ForEach(badges) { badge in
+                    Button { open = badge } label: { BadgeCard(badge: badge) }
                         .buttonStyle(.pressable)
-                        .accessibilityLabel(badge.title)
-                        .accessibilityValue(badge.earned ? String(localized: "Earned")
-                                                         : String(localized: "Locked, \(badge.progressText). \(badge.howTo)"))
+                        .accessibilityHint(String(localized: "Shows what it's for"))
                 }
             }
-            .padding(.vertical, 20)
-            .padding(.horizontal, 8)
-            .background { page }
         }
-    }
-
-    private func cell(_ badge: Badge, position: Int) -> some View {
-        VStack(spacing: 5) {
-            BadgeSticker(badge: badge, size: 86, tilt: [-7.0, 5, -3, 6, -5, 4, -6, 3, -4][position % 9])
-            Text(badge.title)
-                .font(.allo(size: 13, weight: .heavy, relativeTo: .caption))
-                .foregroundStyle(badge.earned ? Color.ink : Color.inkSecondary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .padding(.top, 2)
-            if badge.earned {
-                Text("✓ " + String(localized: "EARNED"))
-                    .font(.allo(size: 10, weight: .heavy, relativeTo: .caption2))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 2)
-                    .background(StickerTone.mint.lip, in: .capsule)
-            } else {
-                Text(badge.progressText)
-                    .font(.mono(10.5))
-                    .foregroundStyle(Color.inkTertiary)
-                    .lineLimit(1)
-            }
+        .sheet(item: $open) { badge in
+            BadgePage(badge: badge, badges: badges, streak: streak, isNew: false) { open = nil }
+                .presentationDetents([.large])
         }
-        .frame(maxWidth: .infinity)
-    }
-
-    /// Warm paper with a faint dot grid.
-    private var page: some View {
-        let shape = RoundedRectangle(cornerRadius: Radius.hero, style: .continuous)
-        return ZStack {
-            shape.fill(Color(light: 0xFFFDF6, dark: 0x1A1533))
-            Canvas { context, size in
-                let step: CGFloat = 16
-                var y: CGFloat = step / 2
-                while y < size.height {
-                    var x: CGFloat = step / 2
-                    while x < size.width {
-                        context.fill(Path(ellipseIn: CGRect(x: x - 1.1, y: y - 1.1, width: 2.2, height: 2.2)),
-                                     with: .color(Color.ink.opacity(0.07)))
-                        x += step
-                    }
-                    y += step
-                }
-            }
-            .clipShape(shape)
-            shape.strokeBorder(Color.hairline, lineWidth: 1.5)
-        }
-        .shadow(color: Color.night.opacity(0.05), radius: 14, y: 7)
     }
 }
 
-/// "Next badge · Perfect week" on indigo with a segmented progress bar.
+/// The badge you're closest to: what to do, and how much is left.
 private struct NextBadgeCard: View {
     let badge: Badge
 
     var body: some View {
-        HStack(spacing: 14) {
-            Image(badge.sticker)
-                .resizable()
-                .scaledToFit()
-                .frame(width: 70, height: 70)
-                .rotationEffect(.degrees(-8))
-                .shadow(color: .black.opacity(0.25), radius: 6, y: 4)
-            VStack(alignment: .leading, spacing: 4) {
-                MonoCaps(String(localized: "Next badge · \(badge.progressText)"), color: StickerTone.yellow.fill)
-                    .lineLimit(1)
-                Text(badge.title)
-                    .font(.allo(size: 20, weight: .heavy, relativeTo: .title3))
-                    .tracking(-0.4)
-                    .foregroundStyle(.white)
-                Text(badge.howTo)
-                    .font(.allo(size: 13, weight: .bold, relativeTo: .footnote))
-                    .foregroundStyle(Color.white.opacity(0.6))
-                    .lineLimit(1)
-                GeometryReader { geo in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(Color.white.opacity(0.16))
-                        Capsule().fill(StickerTone.yellow.fill)
-                            .frame(width: max(10, geo.size.width * badge.progress))
-                    }
-                }
-                .frame(height: 9)
-                .padding(.top, 4)
+        let harmony = Harmony.tone(badge.tone)
+        VStack(alignment: .leading, spacing: 3) {
+            Text(String(localized: "Almost yours"))
+                .font(.allo(size: 15, weight: .semibold, relativeTo: .subheadline))
+            Text(badge.title)
+                .font(.hero(28, weight: .heavy))
+                .tracking(-1.1)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Text(badge.howTo)
+                .font(.allo(size: 15, weight: .semibold, relativeTo: .subheadline))
+                .foregroundStyle(harmony.mute)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 10) {
+                BadgeBar(progress: badge.progress, fill: harmony.ink, track: harmony.isDark ? harmony.top : harmony.pill)
+                    .frame(height: 10)
+                Text(badge.progressText)
+                    .font(.allo(size: 14, weight: .heavy, relativeTo: .footnote).monospacedDigit())
+                    .fixedSize()
             }
+            .padding(.top, 14)
         }
-        .padding(.leading, 12)
-        .padding(.trailing, 18)
-        .padding(.vertical, 14)
-        .background(StickerTone.indigo.fill, in: .rect(cornerRadius: Radius.card, style: .continuous))
+        .foregroundStyle(harmony.ink)
+        .padding(20)
+        .padding(.trailing, 118)
+        .frame(maxWidth: .infinity, minHeight: 150, alignment: .leading)
+        .background(harmony.bg)
+        .overlay(alignment: .bottomTrailing) {
+            BadgeOwl(badge: badge, shade: harmony.top)
+                .frame(width: 124)
+                .offset(x: -8, y: 34)
+        }
+        .clipShape(.rect(cornerRadius: Radius.hero, style: .continuous))
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .accessibilityElement(children: .combine)
     }
 }
 
-// MARK: - The unlock moment
+// MARK: - One badge, full screen
 
-/// A new badge: sunburst rays, confetti, and the sticker slapping down.
+/// A badge on its own poster. New ones rise from behind the sheet with a
+/// celebration; opened later, it says what it's for or how to get it.
+struct BadgePage: View {
+    let badge: Badge
+    let badges: [Badge]
+    let streak: Int
+    var isNew: Bool
+    let onClose: () -> Void
+
+    @State private var up = false
+    @State private var cheers = 0
+    @State private var sharing = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var collected: Int { badges.filter(\.earned).count }
+
+    private var caption: String {
+        if isNew { return String(localized: "New badge") }
+        return badge.earned ? String(localized: "Your badge") : String(localized: "Not yet")
+    }
+
+    var body: some View {
+        let harmony = Harmony.tone(badge.tone)
+        VStack(spacing: 0) {
+            words(harmony)
+            owl(harmony)
+            sheet
+        }
+        .background(harmony.bg.ignoresSafeArea())
+        .sheet(isPresented: $sharing) {
+            BadgeShareSheet(badge: badge, badges: badges, streak: streak)
+                .presentationDetents([.large])
+        }
+        .task { await arrive() }
+    }
+
+    private func words(_ harmony: Harmony) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(caption)
+                    .font(.allo(size: 16, weight: .semibold, relativeTo: .subheadline))
+                Spacer()
+                CircleAction(symbol: "xmark", label: String(localized: "Close"), inverted: harmony.isDark, action: onClose)
+            }
+            .frame(minHeight: 44)
+            Text(badge.title + ".")
+                .font(.hero(56, weight: .heavy))
+                .tracking(-2.6)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .accessibilityAddTraits(.isHeader)
+            Text(badge.earned ? badge.story : badge.howTo)
+                .font(.allo(size: 18, weight: .semibold, relativeTo: .body))
+                .foregroundStyle(harmony.mute)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .foregroundStyle(harmony.ink)
+        .padding(.horizontal, 24)
+        .padding(.top, 14)
+        .frame(maxWidth: ReadableLayout.readable, alignment: .leading)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+    }
+
+    /// The owl, standing behind the sheet in front of a flat disc.
+    private func owl(_ harmony: Harmony) -> some View {
+        GeometryReader { geo in
+            let side: CGFloat = min(geo.size.width * 0.86, geo.size.height * 1.06, 400)
+            ZStack {
+                Circle().fill(harmony.pill)
+                    .frame(width: side * 1.12, height: side * 1.12)
+                    .position(x: geo.size.width / 2, y: geo.size.height)
+                BadgeOwl(badge: badge, shade: harmony.top)
+                    .frame(width: side)
+                    // Tucked in up to the feet.
+                    .position(x: geo.size.width / 2, y: geo.size.height - side * 0.55 + side * 0.17)
+                    .offset(y: up || reduceMotion ? 0 : side * 1.1)
+                SparkleBurst(trigger: cheers, radius: CGSize(width: side * 0.62, height: side * 0.6), count: 18)
+                    .position(x: geo.size.width / 2, y: geo.size.height - side * 0.4)
+            }
+        }
+        .frame(minHeight: 120, maxHeight: .infinity)
+        .clipped()
+        .accessibilityHidden(true)
+    }
+
+    private var sheet: some View {
+        VStack(spacing: 0) {
+            if badge.earned {
+                HStack(spacing: 6) {
+                    ForEach(0..<badges.count, id: \.self) { index in
+                        Capsule()
+                            .fill(index < collected ? StickerTone.yellow.fill : Color.well)
+                            .frame(height: 10)
+                    }
+                }
+                Text(String(localized: "\(collected) of \(badges.count) collected"))
+                    .font(.allo(size: 16, weight: .semibold, relativeTo: .subheadline))
+                    .foregroundStyle(Color.inkSecondary)
+                    .padding(.top, 10)
+            } else if badge.progress > 0 {
+                BadgeBar(progress: badge.progress, fill: Color.ink, track: Color.well)
+                    .frame(height: 14)
+                Text(badge.progressText)
+                    .font(.allo(size: 18, weight: .heavy, relativeTo: .headline).monospacedDigit())
+                    .foregroundStyle(Color.ink)
+                    .padding(.top, 12)
+            }
+            buttons.padding(.top, badge.earned || badge.progress > 0 ? 22 : 0)
+        }
+        .padding(.horizontal, 24)
+        .padding(.top, 28)
+        .padding(.bottom, 10)
+        .frame(maxWidth: 560)
+        .frame(maxWidth: .infinity)
+        .background {
+            UnevenRoundedRectangle(topLeadingRadius: Radius.sheet, topTrailingRadius: Radius.sheet, style: .continuous)
+                .fill(Color.canvas)
+                .ignoresSafeArea(edges: .bottom)
+        }
+    }
+
+    @ViewBuilder
+    private var buttons: some View {
+        if isNew {
+            Button(action: onClose) { Text("Add to my badges") }
+                .buttonStyle(.big(.indigo))
+            Button { sharing = true } label: {
+                Text("Share")
+                    .font(.allo(size: 17, weight: .heavy, relativeTo: .headline))
+                    .foregroundStyle(Color.ink)
+                    .frame(maxWidth: .infinity, minHeight: 50)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.pressable)
+        } else if badge.earned {
+            Button { sharing = true } label: { Text("Share badge") }
+                .buttonStyle(.big(.indigo))
+                .padding(.bottom, 10)
+        } else {
+            Button(action: onClose) { Text("Got it") }
+                .buttonStyle(.big(.indigo))
+                .padding(.bottom, 10)
+        }
+    }
+
+    private func arrive() async {
+        guard !up else { return }
+        try? await Task.sleep(for: .milliseconds(isNew ? 300 : 120))
+        withAnimation(.spring(response: 0.55, dampingFraction: isNew ? 0.62 : 0.8)) { up = true }
+        guard isNew else { return }
+        try? await Task.sleep(for: .milliseconds(260))
+        cheers += 1
+        Haptics.celebrate()
+        Sounds.play(.pop)
+    }
+}
+
+/// The moment a badge is earned, over the whole app.
 struct BadgeUnlockView: View {
     let badge: Badge
-    let collected: Int
-    let total: Int
     let onDone: () -> Void
 
     @Query private var tasks: [TaskItem]
     @Query private var routines: [Routine]
     @Query private var goals: [Goal]
-    @State private var sharing = false
-
-    @State private var landed = false
-    @State private var cheers = 0
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        ZStack {
-            StickerTone.indigo.fill.ignoresSafeArea()
-            SunRays(spinning: !reduceMotion).ignoresSafeArea()
-            VStack(spacing: 0) {
-                Text("★ " + String(localized: "NEW BADGE") + " ★")
-                    .font(.allo(size: 14, weight: .heavy, relativeTo: .footnote))
-                    .tracking(1)
-                    .foregroundStyle(StickerTone.yellow.deep)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 7)
-                    .background(StickerTone.yellow.fill, in: .capsule)
-                    .rotationEffect(.degrees(-3))
-                    .shadow(color: .black.opacity(0.25), radius: 8, y: 5)
-                    .padding(.top, 40)
-                Spacer(minLength: 16)
-                Image(badge.sticker)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(maxWidth: 280, maxHeight: 280)
-                    .rotationEffect(.degrees(landed ? -6 : -24))
-                    .scaleEffect(landed ? 1 : 1.7)
-                    .opacity(landed ? 1 : 0)
-                    .shadow(color: .black.opacity(0.3), radius: 24, y: 14)
-                    .overlay { SparkleBurst(trigger: cheers, radius: CGSize(width: 190, height: 170), count: 18) }
-                Spacer(minLength: 16)
-                Text("\(badge.title)\(Text(".").foregroundStyle(StickerTone.yellow.fill))")
-                    .font(.hero(50, weight: .heavy))
-                    .tracking(-2.2)
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                Text(badge.story)
-                    .font(.allo(size: 17, weight: .bold, relativeTo: .body))
-                    .foregroundStyle(Color.white.opacity(0.7))
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 8)
-                    .padding(.horizontal, 28)
-                HStack(spacing: 5) {
-                    ForEach(0..<total, id: \.self) { index in
-                        Capsule()
-                            .fill(index < collected ? StickerTone.yellow.fill : Color.white.opacity(0.2))
-                            .frame(width: index < collected ? 22 : 8, height: 8)
-                    }
-                }
-                .padding(.top, 22)
-                .accessibilityElement()
-                .accessibilityLabel(String(localized: "\(collected) of \(total) collected"))
-                Spacer(minLength: 20)
-                Button(action: onDone) { Text("Add to my sticker book") }
-                    .buttonStyle(.big(.yellow))
-                Button { sharing = true } label: {
-                    Text("Share sticker ↗")
-                        .font(.allo(size: 15, weight: .heavy, relativeTo: .subheadline))
-                        .foregroundStyle(Color.white.opacity(0.65))
-                        .frame(minHeight: 44)
-                }
-                .padding(.top, 6)
-            }
-            .padding(.horizontal, 24)
-            .padding(.bottom, 8)
-        }
-        .sheet(isPresented: $sharing) {
-            BadgeShareSheet(badge: badge, badges: allBadges, streak: routines.map(\.streak).max() ?? 0)
-                .presentationDetents([.large])
-        }
-        .task {
-            try? await Task.sleep(for: .milliseconds(250))
-            withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.45, dampingFraction: 0.55)) {
-                landed = true
-            }
-            try? await Task.sleep(for: .milliseconds(180))
-            cheers += 1
-            Haptics.celebrate()
-            Sounds.play(.pop)
-        }
-    }
-}
-
-extension BadgeUnlockView {
-    /// Every badge, for the sticker-book share image.
-    fileprivate var allBadges: [Badge] {
         let index = ActivityIndex(tasks: tasks, routines: routines, days: 7)
-        return Badge.all(index: index, routines: routines, goals: goals, weekKept: Badge.weekKept(routines))
-    }
-}
-
-/// Soft sunburst rays behind the sticker, slowly turning.
-private struct SunRays: View {
-    var spinning: Bool
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: !spinning)) { timeline in
-            let angle: Double = spinning ? timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 120) * 3 : 0
-            Canvas { context, size in
-                let center = CGPoint(x: size.width / 2, y: size.height * 0.42)
-                let reach: CGFloat = max(size.width, size.height) * 1.2
-                for index in 0..<20 {
-                    let start = Angle.degrees(Double(index) * 18 + angle).radians
-                    let end = start + Angle.degrees(9).radians
-                    var ray = Path()
-                    ray.move(to: center)
-                    ray.addLine(to: CGPoint(x: center.x + reach * cos(start), y: center.y + reach * sin(start)))
-                    ray.addLine(to: CGPoint(x: center.x + reach * cos(end), y: center.y + reach * sin(end)))
-                    ray.closeSubpath()
-                    context.fill(ray, with: .color(Color.white.opacity(0.05)))
-                }
-            }
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+        BadgePage(badge: badge,
+                  badges: Badge.all(index: index, routines: routines, goals: goals, weekKept: Badge.weekKept(routines)),
+                  streak: routines.map(\.streak).max() ?? 0, isNew: true, onClose: onDone)
     }
 }
 
 // MARK: - Noticing
 
-/// On Today, until you've looked: "New sticker! On fire 🔥".
-struct NewStickerBanner: View {
+/// On Today, until you've looked: a new badge, with its owl peeking in.
+struct NewBadgeBanner: View {
     let badge: Badge
     let onOpen: () -> Void
 
     var body: some View {
+        let harmony = Harmony.tone(badge.tone)
         Button(action: onOpen) {
             HStack(spacing: 12) {
-                Image(badge.sticker)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 58, height: 58)
-                    .rotationEffect(.degrees(-10))
-                    .shadow(color: Color.night.opacity(0.18), radius: 5, y: 3)
-                VStack(alignment: .leading, spacing: 2) {
-                    MonoCaps(String(localized: "New sticker!"), color: StickerTone.yellow.deep)
+                BadgeOwl(badge: badge)
+                    .frame(width: 74)
+                    .offset(y: 16)
+                    .frame(width: 74, height: 78, alignment: .bottom)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(String(localized: "New badge"))
+                        .font(.allo(size: 14, weight: .semibold, relativeTo: .footnote))
                     Text(badge.title)
-                        .font(.allo(size: 19, weight: .heavy, relativeTo: .headline))
-                        .tracking(-0.3)
-                        .foregroundStyle(StickerTone.yellow.deep)
+                        .font(.hero(23, weight: .heavy))
+                        .tracking(-0.9)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                 }
+                .foregroundStyle(harmony.ink)
                 Spacer(minLength: 4)
                 Text("Open")
-                    .font(.allo(size: 14, weight: .heavy, relativeTo: .footnote))
-                    .foregroundStyle(StickerTone.yellow.deep)
-                    .padding(.horizontal, 13)
-                    .frame(height: 34)
-                    .background(Color.white.opacity(0.55), in: .capsule)
+                    .font(.allo(size: 15, weight: .heavy, relativeTo: .subheadline))
+                    .foregroundStyle(harmony.isDark ? Color.navy : Color.white)
+                    .padding(.horizontal, 16)
+                    .frame(height: 40)
+                    .background(harmony.isDark ? Color.white : Color.navy, in: .capsule)
             }
-            .padding(.leading, 12)
-            .padding(.trailing, 14)
-            .padding(.vertical, 10)
-            .background(StickerTone.yellow.fill.shadow(.drop(color: StickerTone.yellow.shadow, radius: 14, y: 8)),
-                        in: .rect(cornerRadius: Radius.tile, style: .continuous))
+            .padding(.leading, 14)
+            .padding(.trailing, 16)
+            .background(harmony.bg)
+            .clipShape(.rect(cornerRadius: Radius.card, style: .continuous))
         }
         .buttonStyle(.pressable)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -385,7 +421,6 @@ struct BadgeWatcher: ViewModifier {
         let fresh = BadgeBook.sync(Set(badges.filter(\.earned).map(\.id)))
         router.newBadges = BadgeBook.unseen.count
         guard let first = badges.first(where: { fresh.contains($0.id) }) else { return }
-        router.badgeCollection = (badges.filter(\.earned).count, badges.count)
         router.unlockedBadge = first
     }
 }

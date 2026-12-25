@@ -44,18 +44,34 @@ final class WatchStore: NSObject {
 
     func toggleTask(_ id: String) {
         guard let index = day.tasks.firstIndex(where: { $0.id == id }) else { return }
+        // One just added here has no real id until the iPhone answers.
+        guard !id.hasPrefix(Self.pending) else { return }
         day.tasks[index].done.toggle()
+        day.done += day.tasks[index].done ? 1 : -1
         WKInterfaceDevice.current().play(day.tasks[index].done ? .success : .click)
-        changedLocally()
+        changedLocally(finished: day.tasks[index].done)
         send(.toggleTask(id: id))
     }
 
     func tapRitual(_ id: String) {
         guard let index = day.rituals.firstIndex(where: { $0.id == id }) else { return }
+        let wasDone = day.rituals[index].done
         day.rituals[index].advance()
+        if day.rituals[index].done != wasDone { day.done += wasDone ? -1 : 1 }
         WKInterfaceDevice.current().play(day.rituals[index].done ? .success : .click)
-        changedLocally()
+        changedLocally(finished: day.rituals[index].done)
         send(.tapRitual(id: id))
+    }
+
+    /// Ticks whatever Up Next is showing.
+    func finishNext() {
+        guard let next = day.next else { return }
+        // Days stored by an older version have no id: go by the title.
+        if let task = day.tasks.first(where: { !$0.done && (next.id == nil ? $0.title == next.title : $0.id == next.id) }) {
+            toggleTask(task.id)
+        } else if let ritual = day.rituals.first(where: { !$0.done && (next.id == nil ? $0.title == next.title : $0.id == next.id) }) {
+            tapRitual(ritual.id)
+        }
     }
 
     func addTask(_ text: String) {
@@ -63,17 +79,21 @@ final class WatchStore: NSObject {
         guard !title.isEmpty else { return }
         // Shows straight away; the iPhone's answer brings the real task,
         // with the date and time it read from the words.
-        day.tasks.insert(WatchTask(id: "pending-\(UUID().uuidString)", title: title, time: nil, marks: "",
+        day.tasks.insert(WatchTask(id: Self.pending + "\(UUID().uuidString)", title: title, time: nil, marks: "",
                                    tone: "yellow", done: false, overdue: false), at: 0)
+        day.total += 1
         WKInterfaceDevice.current().play(.success)
         changedLocally()
         send(.addTask(text: title))
     }
 
-    private func changedLocally() {
-        let wasDone = day.allDone
-        day.recount()
-        if day.allDone && !wasDone { celebrating = true }
+    /// Marks a task the iPhone hasn't confirmed yet.
+    private static let pending = "pending-"
+
+    /// `finished` when that tap may have completed the day.
+    private func changedLocally(finished: Bool = false) {
+        day.refreshNext()
+        if finished && day.allDone { celebrating = true }
         WatchDayStore.save(day)
         WidgetCenter.shared.reloadAllTimelines()
     }

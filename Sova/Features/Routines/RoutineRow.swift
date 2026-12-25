@@ -20,9 +20,6 @@ struct RoutineRow: View {
         return "\(routine.tally(on: .now))/\(routine.target) · " + days
     }
 
-    /// Streaks worth a little party.
-    private static let milestones: Set<Int> = [3, 7, 14, 21, 30, 50, 100, 200, 365]
-
     /// The name with its streak chip, or a slipping tag.
     private func titleLine(ink: Color, done: Bool) -> some View {
         HStack(spacing: 6) {
@@ -36,7 +33,6 @@ struct RoutineRow: View {
                     .padding(.horizontal, 7)
                     .padding(.vertical, 3)
                     .background(ink.opacity(0.12), in: .capsule)
-                    .rotationEffect(.degrees(-4))
                     .accessibilityLabel(String(localized: "\(routine.streak) day streak"))
             } else if !done && routine.isSlipping {
                 SlippingTag(ink: ink)
@@ -66,20 +62,19 @@ struct RoutineRow: View {
     }
 
     private func inkColor(tone: StickerTone, done: Bool) -> Color {
-        guard tone == .indigo else { return tone.deep }
-        return done ? Color.white : StickerTone.indigo.fill
+        guard done else { return tone.onPage }
+        return tone == .indigo ? Color.white : tone.deep
     }
 
     private func icon(tone: StickerTone, ink: Color, done: Bool) -> some View {
         let symbolColor: Color = done ? ink : (tone == .indigo ? Color.white : tone.deep)
         let fill: AnyShapeStyle = done ? AnyShapeStyle(Color.white.opacity(0.3))
-                                       : AnyShapeStyle(tone.fill.shadow(.drop(color: tone.shadow, radius: 5, y: 3)))
+                                       : AnyShapeStyle(tone.fill)
         return Image(systemName: routine.symbol)
             .font(.system(size: 22, weight: .semibold))
             .foregroundStyle(symbolColor)
             .frame(width: 48, height: 48)
             .background(fill, in: .rect(cornerRadius: 16, style: .continuous))
-            .rotationEffect(.degrees(-6))
     }
 
     private func row(tone: StickerTone, ink: Color, done: Bool, scheduled: Bool) -> some View {
@@ -90,9 +85,7 @@ struct RoutineRow: View {
                 HStack(spacing: 8) {
                     WeekTrack(routine: routine, color: ink)
                     Text(scheduleText)
-                        .font(.allo(size: 10.5, weight: .heavy, relativeTo: .caption2))
-                        .tracking(1.2)
-                        .textCase(.uppercase)
+                        .font(.allo(size: 13, weight: .semibold, relativeTo: .caption))
                         .opacity(0.7)
                         .lineLimit(1)
                 }
@@ -123,14 +116,9 @@ struct RoutineRow: View {
     private func background(tone: StickerTone, done: Bool) -> some View {
         let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
         if done {
-            shape.fill(tone.fill.shadow(.drop(color: tone.shadow, radius: 12, y: 7)))
-            shape.fill(LinearGradient(colors: [Color.white.opacity(0.2), .clear], startPoint: .top, endPoint: .center))
-            shape.strokeBorder(LinearGradient(colors: [Color.white.opacity(0.5), .clear],
-                                              startPoint: .top, endPoint: .center), lineWidth: 1.2)
+            shape.fill(tone.fill)
         } else {
             shape.fill(Color.surface)
-            shape.fill(tone.fill.opacity(0.24))
-            shape.strokeBorder(tone.fill.opacity(0.65), lineWidth: 1.5)
         }
     }
 
@@ -162,22 +150,37 @@ struct RoutineRow: View {
     }
 
     private func toggle() {
+        let result = RitualActions.advance(routine, router: router)
+        if result != .open { wiggle += 1 }
+        if result == .milestone { cheers += 1 }
+    }
+}
+
+/// Ticking a ritual, the same way everywhere it can be ticked.
+@MainActor
+enum RitualActions {
+    enum Outcome { case open, done, milestone }
+
+    /// Streaks worth a little party.
+    private static let milestones: Set<Int> = [3, 7, 14, 21, 30, 50, 100, 200, 365]
+
+    /// One tap on a ritual's check: moves it on, saves, and celebrates a
+    /// streak milestone once.
+    @discardableResult
+    static func advance(_ routine: Routine, router: AppRouter?) -> Outcome {
         withAnimation(.spring(response: 0.4, dampingFraction: 0.65)) { routine.advance(on: .now) }
-        SovaRefresh.changed(context)
-        guard routine.isDone(on: .now) else { return }
-        wiggle += 1
+        SovaRefresh.changed(routine.modelContext)
+        guard routine.isDone(on: .now) else { return .open }
         let streak = routine.streak
-        // A streak milestone gets sparkles, the flourish and a cheer.
         let key = "celebratedStreak-" + routine.entityID
-        let celebrated = UserDefaults.standard.integer(forKey: key)
-        if Self.milestones.contains(streak), streak != celebrated {
+        if milestones.contains(streak), streak != UserDefaults.standard.integer(forKey: key) {
             UserDefaults.standard.set(streak, forKey: key)
-            cheers += 1
             Haptics.celebrate()
-            router.show(Toast(message: String(localized: "\(streak)-day streak on \(routine.title)! 🔥")))
-        } else if routine.title.lowercased().contains("owl") {
-            Haptics.owl()
+            router?.show(Toast(message: String(localized: "\(streak)-day streak on \(routine.title)! 🔥")))
+            return .milestone
         }
+        if routine.title.lowercased().contains("owl") { Haptics.owl() }
+        return .done
     }
 }
 
@@ -218,7 +221,6 @@ struct SlippingTag: View {
             .padding(.horizontal, 7)
             .padding(.vertical, 3)
             .background(ink.opacity(0.12), in: .capsule)
-            .rotationEffect(.degrees(3))
             .accessibilityLabel(String(localized: "Slipping: missed 2 of the last 3 days"))
     }
 }

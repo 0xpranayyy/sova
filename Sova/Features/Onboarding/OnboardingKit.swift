@@ -1,102 +1,184 @@
 import SwiftUI
 
-// The onboarding's shared pieces: a headline with a yellow highlighter
-// stroke behind one phrase, the big underline field, and the top bar's
-// indigo track.
+// The onboarding's shared pieces. Every step is a poster in its own color
+// with a sheet over it: the question is on the poster, the answer on the
+// sheet, and what you pick pops up between the two, beside the owl.
 
-/// Marks a run of text for the highlighter.
-struct MarkerAttribute: TextAttribute {}
+/// Something standing behind the sheet.
+enum StepThing: Identifiable, Equatable {
+    case paper(String)
+    case card(String, symbol: String, tone: StickerTone)
+    case clock(String, Date)
 
-/// Draws a slightly tilted yellow marker stroke behind marked runs, then
-/// the text on top, like a highlighter pen on paper.
-struct MarkerRenderer: TextRenderer {
-    var color: Color
+    var id: String {
+        switch self {
+        case .paper(let id), .card(let id, _, _), .clock(let id, _): id
+        }
+    }
+}
 
-    func draw(layout: Text.Layout, in context: inout GraphicsContext) {
-        for line in layout {
-            for run in line where run[MarkerAttribute.self] != nil {
-                let bounds: CGRect = run.typographicBounds.rect
-                let height: CGFloat = bounds.height * 0.4
-                let rect = CGRect(x: bounds.minX - 3, y: bounds.maxY - height - bounds.height * 0.14,
-                                  width: bounds.width + 6, height: height)
-                var marker = context
-                marker.translateBy(x: rect.midX, y: rect.midY)
-                marker.rotate(by: .degrees(-1.5))
-                marker.translateBy(x: -rect.midX, y: -rect.midY)
-                marker.fill(Path(roundedRect: rect, cornerRadius: height * 0.3), with: .color(color))
+/// One of those, drawn.
+struct StepThingView: View {
+    let thing: StepThing
+    let poster: StickerTone
+    var width: CGFloat = 66
+
+    var body: some View {
+        switch thing {
+        case .paper: Thing(width: width)
+        case .card(_, let symbol, let tone): Thing(symbol: symbol, tone: tone.beside(owlOn: poster), width: width)
+        case .clock(_, let date): ClockFace(date: date).frame(width: width * 1.2, height: width * 1.2)
+        }
+    }
+}
+
+/// A question step's poster: the headline, a line under it, and room for
+/// your picks to stand in.
+struct StepHeader: View {
+    let headline: String
+    let detail: String
+    let harmony: Harmony
+    /// No room for picks: small screens, or the keyboard is up.
+    let compact: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HeadlineLines(text: headline, size: compact ? 36 : 44)
+                .foregroundStyle(harmony.ink)
+            Text(detail)
+                .font(.allo(size: 17, weight: .semibold, relativeTo: .body))
+                .foregroundStyle(harmony.mute)
+                .fixedSize(horizontal: false, vertical: true)
+                .contentTransition(.numericText())
+                // Beside the owl when there's no room above it.
+                .padding(.trailing, compact ? 128 : 0)
+        }
+        .padding(.horizontal, 24)
+        .padding(.top, compact ? 0 : 8)
+        .padding(.bottom, compact ? 20 : 84)
+        .frame(maxWidth: 620, alignment: .leading)
+        .frame(maxWidth: .infinity)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+    }
+}
+
+/// A headline of set lines, sitting closer together than text lines do.
+struct HeadlineLines: View {
+    let text: String
+    let size: CGFloat
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: size * -0.16) {
+            ForEach(Array(text.components(separatedBy: "\n").enumerated()), id: \.offset) { _, line in
+                Text(line)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
             }
         }
-        for line in layout { context.draw(line) }
+        .font(.hero(size, weight: .heavy))
+        .tracking(size * -0.045)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 }
 
-extension Text {
-    /// Builds text from a string where `*this part*` gets the highlighter.
-    static func marked(_ source: String) -> Text {
-        let parts: [Substring] = source.split(separator: "*", omittingEmptySubsequences: false)
-        var result = Text(verbatim: "")
-        for (index, part) in parts.enumerated() where !part.isEmpty {
-            let piece = Text(verbatim: String(part))
-            let styled: Text = index.isMultiple(of: 2) ? piece : piece.customAttribute(MarkerAttribute())
-            result = Text("\(result)\(styled)")
-        }
-        return result
-    }
-}
-
-/// A big field that's just type on a line: what you write is the hero.
+/// A big field on white: what you write is the hero.
 struct BigField: View {
     let placeholder: String
     @Binding var text: String
-    var size: CGFloat = 44
+    var size: CGFloat = 32
     var contentType: UITextContentType? = nil
     var autofocus = true
     var onSubmit: () -> Void
     @FocusState private var focused: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            TextField("", text: $text, prompt: Text(placeholder).foregroundStyle(Color.inkTertiary), axis: .vertical)
-                .font(.hero(size, weight: .heavy))
-                .tracking(-size * 0.04)
-                .foregroundStyle(Color.ink)
-                .tint(Color(hex: 0x6E4BFF))
-                .lineLimit(1...2)
-                .textContentType(contentType)
-                .textInputAutocapitalization(.sentences)
-                .submitLabel(.continue)
-                .focused($focused)
-                .onChange(of: text) { _, newValue in
-                    guard newValue.contains("\n") else { return }
-                    text = newValue.replacingOccurrences(of: "\n", with: "")
-                    onSubmit()
+        TextField("", text: $text, prompt: Text(placeholder).foregroundStyle(Color.inkTertiary), axis: .vertical)
+            .font(.hero(size, weight: .heavy))
+            .tracking(-size * 0.04)
+            .foregroundStyle(Color.ink)
+            .tint(StickerTone.cyan.lip)
+            .lineLimit(1...2)
+            .textContentType(contentType)
+            .textInputAutocapitalization(.sentences)
+            .submitLabel(.continue)
+            .focused($focused)
+            .onChange(of: text) { _, newValue in
+                guard newValue.contains("\n") else { return }
+                text = newValue.replacingOccurrences(of: "\n", with: "")
+                focused = false
+                onSubmit()
+            }
+            .padding(.leading, 20)
+            .padding(.trailing, text.isEmpty ? 20 : 56)
+            .padding(.vertical, 16)
+            .background(Color.surface, in: .rect(cornerRadius: Radius.card, style: .continuous))
+            // Tapping anywhere on the card starts typing.
+            .contentShape(.rect)
+            .onTapGesture { focused = true }
+            .overlay(alignment: .trailing) {
+                if !text.isEmpty {
+                    Button { text = "" } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 12, weight: .heavy))
+                            .foregroundStyle(Color.ink)
+                            .frame(width: 30, height: 30)
+                            .background(Color.well, in: .circle)
+                            .frame(width: 50, height: 50)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel(String(localized: "Clear"))
+                    .padding(.trailing, 5)
                 }
-            Capsule()
-                .fill(focused || !text.isEmpty ? StickerTone.indigo.fill : Color.hairline)
-                .frame(height: 3)
-        }
-        .animation(.smooth(duration: 0.25), value: focused)
-        .task {
-            guard autofocus else { return }
-            try? await Task.sleep(for: .milliseconds(550))
-            focused = true
-        }
+            }
+            .accessibilityLabel(placeholder)
+            .task {
+                guard autofocus, text.isEmpty else { return }
+                try? await Task.sleep(for: .milliseconds(550))
+                focused = true
+            }
     }
 }
 
-/// The onboarding progress: a slim indigo track.
+/// How far along you are: one bar per question.
 struct StepTrack: View {
-    var value: Double
+    let position: Int
+    let count: Int
+    let harmony: Harmony
 
     var body: some View {
-        GeometryReader { geo in
-            ZStack(alignment: .leading) {
-                Capsule().fill(Color.ink.opacity(0.07))
-                Capsule().fill(StickerTone.indigo.fill)
-                    .frame(width: max(12, geo.size.width * value))
+        HStack(spacing: 5) {
+            ForEach(0..<count, id: \.self) { index in
+                Capsule()
+                    .fill(index <= position ? harmony.ink : harmony.ink.opacity(0.2))
+                    .frame(height: 8)
             }
         }
-        .frame(height: 8)
-        .animation(.spring(response: 0.6, dampingFraction: 0.8), value: value)
+        .animation(.spring(response: 0.5, dampingFraction: 0.85), value: position)
+        .accessibilityElement()
+        .accessibilityLabel(String(localized: "Step \(position + 1) of \(count)"))
     }
+}
+
+/// Staggered entrance: each piece arrives a beat after the last.
+struct Reveal: ViewModifier {
+    let index: Int
+    @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown ? 1 : 0)
+            .offset(y: shown || reduceMotion ? 0 : 18)
+            .onAppear {
+                withAnimation(.spring(response: 0.6, dampingFraction: 0.86).delay(0.08 + Double(index) * 0.06)) {
+                    shown = true
+                }
+            }
+    }
+}
+
+extension View {
+    func reveal(_ index: Int) -> some View { modifier(Reveal(index: index)) }
 }

@@ -5,10 +5,9 @@ import TipKit
 /// Every task, wherever it falls. Today only shows today; this is where
 /// everything else lives.
 ///
-/// Up top, the week ahead on an indigo stage: one column per day, as tall as
-/// that day is busy, with the owl perched on the day you're looking at. Tap
-/// a column to see just that day. Below, quick filters, then the tasks in
-/// groups: Overdue, Today, Tomorrow, the days ahead, Later and Someday.
+/// Up top, a folder per day with a sheet of paper for every task in it, and
+/// the owl on the day you're looking at. Tap one to see just that day. Below,
+/// quick filters, then the tasks in groups: Overdue, Today, Tomorrow, the days ahead, Later and Someday.
 struct TasksView: View {
     @Environment(AppRouter.self) private var router
     @Query private var open: [TaskItem]
@@ -31,21 +30,22 @@ struct TasksView: View {
         let today = Date.now.startOfDay
         let weekAgo = today.adding(days: -7)
         let doneThisWeek = recentlyDone.filter { ($0.completedAt ?? .distantPast) >= weekAgo }
-        let filtered = open.filter(filter.matches)
+        // A filter with nothing left lets go, since its chip is gone too.
+        let active: TaskFilter = open.contains(where: filter.matches) ? filter : .all
+        let filtered = open.filter(active.matches)
         let groups = TaskGroup.build(filtered, focus: focusDay)
-        let overdue = open.filter(\.isOverdue)
+        // Late means from an earlier day; a time that passed today is still today.
+        let load = DayLoad(open)
 
         NavigationStack {
             List {
-                ScreenTitle(title: String(localized: "Tasks"), subtitle: subtitle(overdue: overdue.count)) {
-                    HStack(spacing: 8) {
-                        CircleAction(symbol: "magnifyingglass", label: String(localized: "Search")) { router.sheet = .search }
-                        CircleAction(symbol: "plus", label: String(localized: "New task")) { router.sheet = .newTask(nil) }
-                    }
-                }
-                .cardRow(top: 4, bottom: 14)
+                WeekFolders(load: load, selection: $focusDay, actions: [
+                    PosterAction(symbol: "magnifyingglass", label: String(localized: "Search")) { router.sheet = .search },
+                    PosterAction(symbol: "plus", label: String(localized: "New task")) { router.sheet = .newTask(nil) },
+                ])
+                .fullBleedRow()
 
-                InlineAdd().cardRow(bottom: 14)
+                InlineAdd(day: focusDay).cardRow(top: 10, bottom: 14)
 
                 TipView(TasksTabTip()).cardRow(bottom: 10)
 
@@ -53,11 +53,11 @@ struct TasksView: View {
                     AllClear(hadTasks: !doneThisWeek.isEmpty, cheers: clearedCheers) { router.sheet = .newTask(nil) }
                         .cardRow(top: 4)
                 } else {
-                    FilterChips(selection: $filter, counts: TaskFilter.counts(in: open))
+                    FilterChips(selection: Binding(get: { active }, set: { filter = $0 }), counts: TaskFilter.counts(in: open))
                         .readableRow(bottom: 4, side: 0)
 
                     if groups.isEmpty {
-                        NothingHere(isFiltered: filter != .all) {
+                        NothingHere(isFiltered: active != .all) {
                             withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
                                 focusDay = nil
                                 filter = .all
@@ -80,7 +80,7 @@ struct TasksView: View {
                     }
                 }
 
-                if focusDay == nil && filter == .all && !doneThisWeek.isEmpty {
+                if focusDay == nil && active == .all && !doneThisWeek.isEmpty {
                     doneSection(doneThisWeek)
                 }
 
@@ -91,7 +91,7 @@ struct TasksView: View {
             .scrollIndicators(.hidden)
             .environment(\.defaultMinListRowHeight, 0)
             .readableMargins()
-            .background { CanvasBackground() }
+            .posterPage(World.tasks.bg)
             .toolbarVisibility(.hidden, for: .navigationBar)
             .animation(.spring(response: 0.45, dampingFraction: 0.86), value: focusDay)
             .animation(.spring(response: 0.45, dampingFraction: 0.86), value: filter)
@@ -110,12 +110,6 @@ struct TasksView: View {
                 }
             }
         }
-    }
-
-    private func subtitle(overdue: Int) -> String {
-        if open.isEmpty { return String(localized: "All clear") }
-        if overdue > 0 { return String(localized: "\(open.count) open · \(overdue) overdue") }
-        return String(localized: "\(open.count) open")
     }
 
     private func row(_ task: TaskItem, overdue: Bool) -> some View {
@@ -237,7 +231,6 @@ private struct FilterChips: View {
                             .padding(.horizontal, 14)
                             .frame(height: 38)
                             .background(on ? filter.tone.fill : Color.surface, in: .capsule)
-                            .overlay(Capsule().strokeBorder(Color.hairline, lineWidth: on ? 0 : 1.5))
                         }
                         .buttonStyle(.pressable)
                         .accessibilityAddTraits(on ? .isSelected : [])
@@ -249,90 +242,6 @@ private struct FilterChips: View {
             .padding(.vertical, 4)
         }
         .scrollIndicators(.hidden)
-        .sovaFeedback(.selection, trigger: selection)
-    }
-}
-
-// MARK: - The week ahead
-
-/// How many open tasks fall on each of the next seven days. Built once per
-/// render, so the stage doesn't refilter the list for every column.
-struct DayLoad {
-    let days: [Date]
-    let counts: [Date: Int]
-    var busiest: Int { max(3, counts.values.max() ?? 0) }
-
-    init(_ tasks: [TaskItem]) {
-        let today = Date.now.startOfDay
-        let tomorrow = today.adding(days: 1)
-        days = (0..<7).map { today.adding(days: $0) }
-        var counts: [Date: Int] = [:]
-        for task in tasks {
-            guard let due = task.dueDate else { continue }
-            // Overdue tasks weigh on today until they're done.
-            let day = due < tomorrow ? today : due.startOfDay
-            if day < today.adding(days: 7) { counts[day, default: 0] += 1 }
-        }
-        self.counts = counts
-    }
-
-    func count(_ day: Date) -> Int { counts[day] ?? 0 }
-}
-
-// MARK: - Calendar strip
-
-/// The next seven days as calendar chips: weekday, a big date and a dot per
-/// task. Tap one to see just that day; tap it again for everything.
-private struct CalendarStrip: View {
-    let load: DayLoad
-    @Binding var selection: Date?
-
-    var body: some View {
-        HStack(spacing: 6) {
-            ForEach(Array(load.days.enumerated()), id: \.element) { index, day in
-                let on = selection == day
-                let isToday = index == 0
-                let n = load.count(day)
-                Button {
-                    withAnimation(.spring(response: 0.38, dampingFraction: 0.75)) { selection = on ? nil : day }
-                    Sounds.play(.tick)
-                } label: {
-                    VStack(spacing: 3) {
-                        Text(isToday ? String(localized: "TODAY") : day.formatted(.dateTime.weekday(.abbreviated)).uppercased())
-                            .font(.allo(size: 9.5, weight: .heavy, relativeTo: .caption2))
-                            .tracking(0.6)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                            .opacity(0.72)
-                        Text(day.formatted(.dateTime.day()))
-                            .font(.allo(size: 22, weight: .heavy).monospacedDigit())
-                            .tracking(-0.8)
-                        HStack(spacing: 2) {
-                            ForEach(0..<min(n, 3), id: \.self) { _ in Circle().frame(width: 5, height: 5) }
-                        }
-                        .frame(height: 5)
-                        .opacity(0.75)
-                    }
-                    .foregroundStyle(on ? StickerTone.yellow.fill : (isToday ? StickerTone.indigo.fill : Color.ink))
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 80)
-                    .background {
-                        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
-                        if on {
-                            shape.fill(StickerTone.indigo.fill.shadow(.drop(color: StickerTone.indigo.shadow, radius: 10, y: 6)))
-                        } else {
-                            shape.fill(Color.surface)
-                            shape.strokeBorder(isToday ? StickerTone.indigo.fill.opacity(0.35) : Color.hairline, lineWidth: 1.5)
-                        }
-                    }
-                    .scaleEffect(on ? 1.04 : 1)
-                }
-                .buttonStyle(.pressable)
-                .accessibilityLabel(day.formatted(.dateTime.weekday(.wide).day().month(.wide)))
-                .accessibilityValue(String(localized: "\(n) tasks"))
-                .accessibilityAddTraits(on ? .isSelected : [])
-            }
-        }
         .sovaFeedback(.selection, trigger: selection)
     }
 }
@@ -367,28 +276,6 @@ struct TaskGroup: Identifiable {
         case .later: String(localized: "After this week")
         case .someday: String(localized: "No date")
         default: nil
-        }
-    }
-
-    var symbol: String {
-        switch kind {
-        case .overdue: "exclamationmark.circle.fill"
-        case .today: "sun.max.fill"
-        case .tomorrow: "sunrise.fill"
-        case .day: "calendar"
-        case .later: "calendar.badge.clock"
-        case .someday: "tray.fill"
-        }
-    }
-
-    var tone: StickerTone {
-        switch kind {
-        case .overdue: .pink
-        case .today: .yellow
-        case .tomorrow: .orange
-        case .day: .lilac
-        case .later: .cyan
-        case .someday: .mint
         }
     }
 
@@ -434,7 +321,7 @@ struct TaskGroup: Identifiable {
     }
 }
 
-/// A group's heading: a tilted sticker icon, the name, the date, a count,
+/// A group's heading: the name, the date, a count,
 /// and for overdue work, one tap to bring it all to today.
 private struct GroupHeader: View {
     let group: TaskGroup
@@ -458,10 +345,10 @@ private struct GroupHeader: View {
                 Button(action: onAction) {
                     Text(String(localized: "All to today"))
                         .font(.allo(size: 13, weight: .heavy, relativeTo: .footnote))
-                        .foregroundStyle(StickerTone.pink.deep)
+                        .foregroundStyle(Color.navy)
                         .padding(.horizontal, 12)
                         .frame(height: 30)
-                        .background(StickerTone.pink.fill.opacity(0.35), in: .capsule)
+                        .background(StickerTone.pink.fill, in: .capsule)
                 }
                 .buttonStyle(.pressable)
             }
@@ -479,59 +366,6 @@ private struct GroupHeader: View {
         }
     }
 
-    /// A tilted calendar tile with the weekday and date, or the group's icon.
-    @ViewBuilder
-    private var tile: some View {
-        let ink = group.tone == .indigo ? Color.white : group.tone.deep
-        Group {
-            if let day {
-                VStack(spacing: 0) {
-                    Text(day.formatted(.dateTime.weekday(.abbreviated)).uppercased())
-                        .font(.allo(size: 9, weight: .heavy, relativeTo: .caption2))
-                        .tracking(0.8)
-                        .opacity(0.75)
-                    Text(day.formatted(.dateTime.day()))
-                        .font(.allo(size: 21, weight: .heavy).monospacedDigit())
-                        .tracking(-0.8)
-                }
-            } else {
-                Image(systemName: group.symbol)
-                    .font(.system(size: 18, weight: .heavy))
-            }
-        }
-        .foregroundStyle(ink)
-        .frame(width: 46, height: 50)
-        .background(group.tone.fill.shadow(.drop(color: group.tone.shadow, radius: 6, y: 4)),
-                    in: .rect(cornerRadius: 15, style: .continuous))
-        .rotationEffect(.degrees(-4))
-    }
-
-    /// Overdue work as one soft pink line, with the fix right there.
-    private var overdueBanner: some View {
-        HStack(spacing: 10) {
-            Text(group.tasks.count == 1 ? String(localized: "1 overdue") : String(localized: "\(group.tasks.count) overdue"))
-                .font(.allo(size: 16, weight: .heavy, relativeTo: .headline))
-                .foregroundStyle(Color.alertInk)
-            Text(String(localized: "from earlier"))
-                .font(.allo(size: 13, weight: .bold, relativeTo: .footnote))
-                .foregroundStyle(Color.inkSecondary)
-            Spacer(minLength: 6)
-            Button(action: onAction) {
-                Text(String(localized: "All to today"))
-                    .font(.allo(size: 13, weight: .heavy, relativeTo: .footnote))
-                    .foregroundStyle(StickerTone.pink.deep)
-                    .padding(.horizontal, 12)
-                    .frame(height: 32)
-                    .background(StickerTone.pink.fill, in: .capsule)
-            }
-            .buttonStyle(.pressable)
-        }
-        .padding(.leading, 14)
-        .padding(.trailing, 8)
-        .padding(.vertical, 8)
-        .background(StickerTone.pink.fill.opacity(0.16), in: .rect(cornerRadius: 20, style: .continuous))
-        .accessibilityElement(children: .combine)
-    }
 }
 
 // MARK: - Empty states

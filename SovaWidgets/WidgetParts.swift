@@ -2,433 +2,313 @@ import WidgetKit
 import SwiftUI
 import AppIntents
 
-// The small pieces every Sova widget is made of: the indigo stage, the owl in
-// its ring, sticker pills, the week, and the check buttons.
+// The pieces Sova's widgets are made of. Each widget is a little poster: one
+// flat color, a big headline, and the owl and your things peeking over an
+// edge, with working checks on a sheet beside or below it.
 //
-// Each piece also reads well when iOS draws the widget tinted or clear (the
-// "accented" rendering mode) or on StandBy at night ("vibrant"): colors give
-// way to the system tint and fills fall back to soft glass-like washes.
+// iOS also draws widgets tinted or clear (every opaque shape becomes one flat
+// color, so blocks turn into faint washes and the small objects step aside),
+// and without their background in StandBy (so text turns light).
 
 extension EnvironmentValues {
     /// True when the widget is drawn in its own colors.
     var widgetIsFullColor: Bool { widgetRenderingMode == .fullColor }
+    /// True when the poster's color is really behind the text.
+    var widgetHasPoster: Bool { widgetRenderingMode == .fullColor && showsWidgetContainerBackground }
 }
 
-/// Caps label, Sova's mono-caps voice.
-struct WidgetCaps: View {
+/// Text on the poster: its own ink, or the system's when the color is gone.
+struct PosterText: View {
     let text: String
-    var color: Color = StickerTone.yellow.fill
-    var size: CGFloat = 11
-
-    init(_ text: String, color: Color = StickerTone.yellow.fill, size: CGFloat = 11) {
-        self.text = text
-        self.color = color
-        self.size = size
-    }
+    let size: CGFloat
+    let harmony: Harmony
+    var heavy = true
+    @Environment(\.widgetHasPoster) private var hasPoster
 
     var body: some View {
-        Text(text.uppercased())
-            .font(.allo(size: size, weight: .heavy))
-            .tracking(size * 0.13)
-            .foregroundStyle(color)
-            .lineLimit(1)
-            .widgetAccentable()
-    }
-}
-
-/// The night-indigo stage behind the owl, with a soft light from the top.
-struct StageBackground: View {
-    var body: some View {
-        ZStack {
-            StickerTone.indigo.fill
-            RadialGradient(colors: [Color.white.opacity(0.16), .clear],
-                           center: UnitPoint(x: 0.18, y: -0.1), startRadius: 0, endRadius: 260)
-            RadialGradient(colors: [Color(hex: 0x120840).opacity(0.55), .clear],
-                           center: UnitPoint(x: 0.9, y: 1.15), startRadius: 0, endRadius: 220)
-            RadialGradient(colors: [StickerTone.pink.fill.opacity(0.16), .clear],
-                           center: UnitPoint(x: 1.05, y: 0.15), startRadius: 0, endRadius: 140)
-            RadialGradient(colors: [StickerTone.mint.fill.opacity(0.10), .clear],
-                           center: UnitPoint(x: -0.05, y: 0.95), startRadius: 0, endRadius: 150)
+        // A line each, so they can sit closer than text lines do.
+        VStack(alignment: .leading, spacing: size * -0.16) {
+            ForEach(Array(text.components(separatedBy: "\n").enumerated()), id: \.offset) { _, line in
+                Text(line).lineLimit(1)
+            }
         }
+            .font(.allo(size: size, weight: heavy ? .heavy : .semibold).monospacedDigit())
+            .tracking(heavy ? size * -0.045 : -0.1)
+            .foregroundStyle(hasPoster ? (heavy ? harmony.ink : harmony.mute) : Color.primary.opacity(heavy ? 1 : 0.75))
+            .minimumScaleFactor(0.7)
     }
 }
 
-/// Warm paper with soft sticker-colored glows, like the app's pages.
-struct PaperBackground: View {
-    @Environment(\.colorScheme) private var scheme
+/// The owl standing behind an edge, with a lighter disc behind it.
+struct PeekingOwl: View {
+    let size: CGFloat
+    let happy: Bool
+    let harmony: Harmony
+    var disc = true
+    @Environment(\.widgetHasPoster) private var hasPoster
 
     var body: some View {
-        let dark = scheme == .dark
-        ZStack {
-            Color.canvas
-            RadialGradient(colors: [StickerTone.yellow.fill.opacity(dark ? 0.10 : 0.24), .clear],
-                           center: UnitPoint(x: 1.0, y: -0.05), startRadius: 0, endRadius: 220)
-            RadialGradient(colors: [StickerTone.lilac.fill.opacity(dark ? 0.16 : 0.30), .clear],
-                           center: UnitPoint(x: -0.1, y: 0.75), startRadius: 0, endRadius: 240)
-        }
-    }
-}
-
-/// A sticker's finish: its color, a soft shadow in a deeper shade, a sheen
-/// from the top and a bright top edge.
-struct StickerFinish<S: InsettableShape>: View {
-    let shape: S
-    let tone: StickerTone
-    var shadow: CGFloat = 6
-
-    var body: some View {
-        ZStack {
-            shape.fill(tone.fill.shadow(.drop(color: tone.shadow, radius: shadow, y: shadow * 0.5)))
-            shape.fill(LinearGradient(colors: [Color.white.opacity(0.26), .clear], startPoint: .top, endPoint: .center))
-            shape.strokeBorder(LinearGradient(colors: [Color.white.opacity(0.6), .clear],
-                                              startPoint: .top, endPoint: .center), lineWidth: 1)
-        }
-    }
-}
-
-/// A four-point sparkle in a sticker color.
-struct WidgetSparkle: View {
-    let tone: StickerTone
-    var size: CGFloat = 12
-
-    var body: some View {
-        Image(systemName: "sparkle")
-            .font(.system(size: size, weight: .black))
-            .foregroundStyle(tone.fill)
+        Image(happy ? "OwlHappy" : "Owl")
+            .resizable()
+            .widgetAccentedRenderingMode(.accentedDesaturated)
+            .scaledToFit()
+            .frame(width: size)
+            .background {
+                if hasPoster && disc {
+                    Circle().fill(harmony.pill).frame(width: size * 1.3, height: size * 1.3).offset(y: size * 0.12)
+                }
+            }
             .accessibilityHidden(true)
     }
 }
 
-/// The yellow owl inside a ring that fills as the day gets done, with a
-/// bright cap on the end of the arc.
-struct OwlRing: View {
-    let progress: Double
-    let happy: Bool
-    let size: CGFloat
+/// The next thing to do, standing beside the owl: a slip or a ritual's card.
+struct PeekingThing: View {
+    let item: AgendaItem?
+    let poster: StickerTone
+    let width: CGFloat
     @Environment(\.widgetIsFullColor) private var fullColor
 
     var body: some View {
-        let line = size * 0.095
-        let shown = max(0.001, min(1, progress))
-        ZStack {
-            Circle()
-                .fill(Color.white.opacity(fullColor ? 0.05 : 0.08))
-                .padding(line)
-            Circle()
-                .stroke(Color.white.opacity(fullColor ? 0.13 : 0.2), lineWidth: line)
-            Circle()
-                .trim(from: 0, to: shown)
-                .stroke(
-                    AngularGradient(colors: [StickerTone.orange.fill, StickerTone.yellow.fill, StickerTone.yellow.fill],
-                                    center: .center, startAngle: .degrees(0), endAngle: .degrees(360 * shown)),
-                    style: StrokeStyle(lineWidth: line, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-                .opacity(progress > 0 ? 1 : 0)
-                .widgetAccentable()
-            // The bright cap where the arc ends.
-            if progress > 0.02 && progress < 1 {
-                Circle()
-                    .fill(Color.white)
-                    .frame(width: line * 0.42, height: line * 0.42)
-                    .offset(y: -size / 2 + line / 2)
-                    .rotationEffect(.degrees(360 * shown))
+        if fullColor, let item {
+            Group {
+                switch item {
+                case .task: Thing(width: width)
+                case .ritual(let ritual): Thing(symbol: ritual.symbol, tone: ritual.tone.beside(owlOn: poster), width: width)
+                }
             }
-            if fullColor {
-                Circle()
-                    .fill(StickerTone.yellow.fill.opacity(happy ? 0.38 : 0.22))
-                    .frame(width: size * 0.62, height: size * 0.62)
-                    .blur(radius: size * 0.12)
-            }
-            Image(happy ? "OwlHappy" : "Owl")
-                .resizable()
-                .widgetAccentedRenderingMode(.accentedDesaturated)
-                .scaledToFit()
-                .frame(width: size * 0.5)
-                .offset(y: size * 0.02)
+            .rotationEffect(.degrees(-8))
+            .accessibilityHidden(true)
         }
-        .frame(width: size, height: size)
-        .accessibilityHidden(true)
     }
 }
 
-/// A tilted sticker pill.
-struct StickerPill: View {
-    let text: String
-    var tone: StickerTone = .yellow
-    var symbol: String? = nil
-    var tilt: Double = -4
-    var size: CGFloat = 13
+/// The page's sheet, in its own color or as a faint wash when tinted.
+struct WidgetSheet<S: Shape>: View {
+    let shape: S
+    var color: Color = .canvas
     @Environment(\.widgetIsFullColor) private var fullColor
 
     var body: some View {
-        HStack(spacing: 4) {
-            if let symbol {
-                Image(systemName: symbol).font(.system(size: size * 0.85, weight: .black))
-            }
-            Text(text)
-                .font(.allo(size: size, weight: .heavy).monospacedDigit())
-                .tracking(-0.2)
-        }
-        .foregroundStyle(fullColor ? (tone == .indigo ? Color.white : tone.deep) : Color.primary)
-        .lineLimit(1)
-        .padding(.horizontal, size * 0.8)
-        .padding(.vertical, size * 0.38)
-        .background {
-            if fullColor {
-                StickerFinish(shape: Capsule(), tone: tone, shadow: 4)
-            } else {
-                Capsule().fill(Color.white.opacity(0.16))
-            }
-        }
-        .widgetAccentable()
-        .rotationEffect(.degrees(tilt))
+        shape.fill(fullColor ? color : Color.primary.opacity(0.1))
     }
 }
 
-/// A row of short bars, one per thing to do today, filled for the done ones.
-/// Turns into one bar when there are too many to count.
-struct ProgressSegments: View {
-    let done: Int
-    let total: Int
-    var fill: Color = StickerTone.yellow.fill
-    var track: Color = Color.white.opacity(0.16)
-    var height: CGFloat = 6
-
-    var body: some View {
-        if total > 0 && total <= 12 {
-            HStack(spacing: 3) {
-                ForEach(0..<total, id: \.self) { index in
-                    Capsule()
-                        .fill(index < done ? fill : track)
-                        .frame(height: height)
-                }
-            }
-            .widgetAccentable()
-        } else {
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(track)
-                    Capsule().fill(fill)
-                        .frame(width: total == 0 ? 0 : geo.size.width * Double(done) / Double(total))
-                }
-            }
-            .frame(height: height)
-            .widgetAccentable()
-        }
-    }
-}
-
-/// The last seven days as little bars, with the weekday letter under each.
-struct WeekBars: View {
+/// The last seven days, today last: a full dot for a day with every ritual
+/// kept, a fainter one for some.
+struct WeekDots: View {
     let week: [Double?]
-    let today: Double
-    var height: CGFloat = 26
-    /// The day the entry is for; the bars end on it.
+    let harmony: Harmony
+    /// The day the entry is for; the dots end on it.
     var end: Date = .now
+    @Environment(\.widgetHasPoster) private var hasPoster
 
     var body: some View {
-        let days = week.count == 7 ? week : Array(repeating: nil, count: 7)
-        HStack(alignment: .bottom, spacing: 5) {
+        let ink: Color = hasPoster ? harmony.ink : Color.primary
+        let days: [Double?] = week.count == 7 ? week : Array(repeating: nil, count: 7)
+        HStack(spacing: 7) {
             ForEach(0..<7, id: \.self) { index in
-                let isToday = index == 6
-                let value = isToday ? today : (days[index] ?? 0)
-                let date = end.startOfDay.adding(days: index - 6)
+                let value: Double = days[index] ?? 0
                 VStack(spacing: 3) {
-                    ZStack(alignment: .bottom) {
-                        Capsule().fill(Color.white.opacity(0.12))
-                        Capsule()
-                            .fill(isToday ? StickerTone.yellow.fill : StickerTone.mint.fill)
-                            .frame(height: max(4, height * value))
-                            .opacity(value > 0 ? 1 : 0)
-                    }
-                    .frame(width: 7, height: height)
-                    Text(date.formatted(.dateTime.weekday(.narrow)))
-                        .font(.allo(size: 8, weight: .heavy))
-                        .foregroundStyle(Color.white.opacity(isToday ? 0.95 : 0.5))
+                    Circle()
+                        .fill(ink.opacity(value >= 1 ? 1 : value > 0 ? 0.5 : 0.18))
+                        .frame(width: 11, height: 11)
+                    Text(end.startOfDay.adding(days: index - 6).formatted(.dateTime.weekday(.narrow)))
+                        .font(.allo(size: 10, weight: index == 6 ? .heavy : .semibold))
+                        .foregroundStyle(ink.opacity(index == 6 ? 1 : 0.75))
                 }
             }
         }
-        .widgetAccentable()
         .accessibilityHidden(true)
     }
 }
 
-/// A round check for a task, on paper.
-struct TaskCheck: View {
+// MARK: - The list
+
+/// A round check that fills with the item's color.
+struct RoundCheck: View {
     let done: Bool
     let tone: StickerTone
+    var size: CGFloat = 24
     @Environment(\.widgetIsFullColor) private var fullColor
 
     var body: some View {
         ZStack {
             if done {
-                Image(systemName: "checkmark.circle.fill")
-                    .font(.system(size: 22, weight: .bold))
-                    .symbolRenderingMode(.palette)
-                    .foregroundStyle(fullColor ? (tone == .indigo ? Color.white : tone.deep) : Color.primary.opacity(0.5),
-                                     fullColor ? tone.fill : Color.primary)
+                Circle().fill(fullColor ? tone.fill : Color.primary.opacity(0.25))
+                Image(systemName: "checkmark")
+                    .font(.system(size: size * 0.46, weight: .black))
+                    .foregroundStyle(fullColor ? tone.deep : Color.primary)
             } else {
-                Circle().strokeBorder(Color.ink.opacity(0.22), lineWidth: 2)
+                Circle().strokeBorder(Color.ink, lineWidth: 2.2)
             }
         }
-        .frame(width: 22, height: 22)
+        .frame(width: size, height: size)
         .widgetAccentable()
     }
 }
 
-/// One task on the Day widget, with a working check button.
-struct TaskLine: View {
-    let task: TaskRowItem
+/// One thing to do, with a check that works right from the Home Screen.
+struct AgendaLine: View {
+    let item: AgendaItem
+    var height: CGFloat = 36
+    /// Its own white card, or straight on the sheet.
+    var carded = true
     @Environment(\.widgetIsFullColor) private var fullColor
 
     var body: some View {
-        HStack(spacing: 10) {
+        Group {
+            switch item {
+            case .task(let task): taskLine(task)
+            case .ritual(let ritual): ritualLine(ritual)
+            }
+        }
+        .frame(height: height)
+        .padding(.leading, carded ? 6 : 0)
+        .padding(.trailing, carded ? 12 : 0)
+        .background {
+            if carded {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(fullColor ? Color.surface : Color.primary.opacity(0.08))
+            }
+        }
+    }
+
+    private func taskLine(_ task: TaskRowItem) -> some View {
+        HStack(spacing: 6) {
             Button(intent: ToggleTaskIntent(taskID: task.id)) {
-                TaskCheck(done: task.done, tone: task.tone)
-                    .frame(width: 30, height: 30)
+                RoundCheck(done: task.done, tone: task.tone)
+                    .frame(width: 34, height: height)
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(task.done ? String(localized: "Mark \(task.title) not done")
                                           : String(localized: "Mark \(task.title) done"))
-
-            Text(task.title)
-                .font(.allo(size: 15, weight: .heavy))
-                .tracking(-0.3)
-                .strikethrough(task.done, color: Color.ink.opacity(0.35))
-                .foregroundStyle(Color.ink.opacity(task.done ? 0.38 : 1))
-                .lineLimit(1)
-
-            if !task.done, !task.priority.marks.isEmpty {
-                Text(task.priority.marks)
-                    .font(.allo(size: 14, weight: .heavy))
-                    .foregroundStyle(task.priority == .high ? Color.ember : StickerTone.orange.fill)
-                    .widgetAccentable()
-            }
-
-            Spacer(minLength: 4)
-
+            title(task.title, done: task.done)
+            Spacer(minLength: 2)
             if task.overdue && !task.done {
-                timeChip(String(localized: "Late"), tone: .pink)
+                note(String(localized: "Late"), color: Color.ember)
             } else if let time = task.time, !task.done {
-                timeChip(time.formatted(date: .omitted, time: .shortened), tone: task.tone)
+                note(time.formatted(date: .omitted, time: .shortened), color: Color.inkSecondary)
             }
         }
-        .frame(height: 30)
     }
 
-    private func timeChip(_ text: String, tone: StickerTone) -> some View {
+    private func ritualLine(_ ritual: RitualItem) -> some View {
+        HStack(spacing: 6) {
+            Button(intent: ToggleRitualIntent(ritual: ritual.entity)) {
+                RoundCheck(done: ritual.done, tone: ritual.tone)
+                    .frame(width: 34, height: height)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(ritual.done ? String(localized: "Mark \(ritual.title) not done")
+                                            : String(localized: "Mark \(ritual.title) done"))
+            title(ritual.title, done: ritual.done)
+            Spacer(minLength: 2)
+            if ritual.target > 1 && !ritual.done {
+                note("\(ritual.tally)/\(ritual.target)", color: Color.inkSecondary)
+            }
+        }
+    }
+
+    private func title(_ text: String, done: Bool) -> some View {
         Text(text)
-            .font(.allo(size: 11, weight: .heavy).monospacedDigit())
-            .foregroundStyle(fullColor ? (tone == .indigo ? Color.white : tone.deep) : Color.primary)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .background(fullColor ? tone.fill : Color.primary.opacity(0.12), in: .capsule)
-            .widgetAccentable()
+            .font(.allo(size: 15, weight: .heavy))
+            .tracking(-0.35)
+            .strikethrough(done, color: Color.ink.opacity(0.4))
+            .foregroundStyle(Color.ink.opacity(done ? 0.42 : 1))
+            .lineLimit(1)
+    }
+
+    private func note(_ text: String, color: Color) -> some View {
+        Text(text)
+            .font(.allo(size: 13, weight: .semibold).monospacedDigit())
+            .foregroundStyle(color)
+            .lineLimit(1)
+            .fixedSize()
     }
 }
 
-/// A ritual as a round sticker button: soft until it's done, then solid
-/// with a check badge.
-struct RitualDot: View {
+// MARK: - Rituals
+
+/// A ritual in two halves, like on Today: its symbol on its own color above,
+/// its name below. The symbol waits half hidden and stands up once it's done.
+struct RitualTile: View {
     let item: RitualItem
-    var size: CGFloat = 38
+    var symbolSize: CGFloat = 30
+    var nameSize: CGFloat = 13
+    var nameHeight: CGFloat = 34
     @Environment(\.widgetIsFullColor) private var fullColor
 
     var body: some View {
+        let ink: Color = fullColor ? item.tone.deep : Color.primary
         Button(intent: ToggleRitualIntent(ritual: item.entity)) {
-            ZStack(alignment: .bottomTrailing) {
-                Group {
-                    if fullColor && item.done {
-                        StickerFinish(shape: Circle(), tone: item.tone, shadow: 4)
-                    } else if fullColor {
-                        Circle().fill(item.tone.fill.opacity(0.3))
-                            .overlay(Circle().strokeBorder(item.tone.fill, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3])))
-                    } else {
-                        Circle().fill(Color.primary.opacity(item.done ? 0.3 : 0.1))
-                    }
-                }
-                    .overlay {
-                        Image(systemName: item.symbol)
-                            .font(.system(size: size * 0.4, weight: .bold))
-                            .foregroundStyle(fullColor ? (item.tone == .indigo ? Color.white : item.tone.deep) : Color.primary)
-                    }
-                    .frame(width: size, height: size)
-                if item.done {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: size * 0.42, weight: .bold))
-                        .symbolRenderingMode(.palette)
-                        .foregroundStyle(fullColor ? item.tone.fill : Color.primary.opacity(0.4),
-                                         fullColor ? Color.ink : Color.primary)
-                        .background(Circle().fill(Color.canvas).padding(-2))
-                        .offset(x: 3, y: 3)
+            GeometryReader { geo in
+                let top: CGFloat = geo.size.height - nameHeight
+                ZStack(alignment: .topLeading) {
+                    fullColor ? item.tone.fill : Color.primary.opacity(item.done ? 0.28 : 0.1)
+                    Image(systemName: item.symbol)
+                        .font(.system(size: symbolSize, weight: .bold))
+                        .foregroundStyle(ink)
+                        .frame(height: symbolSize * 1.2)
+                        .padding(.leading, 9)
+                        // Tinted widgets can't hide it behind the name.
+                        .offset(y: item.done || !fullColor ? max(5, (top - symbolSize * 1.2) / 2) : top - symbolSize * 0.72)
+                    check(ink)
+                        .padding(7)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                    Text(item.title)
+                        .font(.allo(size: nameSize, weight: .heavy))
+                        .tracking(-0.35)
+                        .foregroundStyle(fullColor ? Color.ink : Color.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                        .padding(.horizontal, 9)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(height: nameHeight)
+                        .background {
+                            if fullColor {
+                                RoundedRectangle(cornerRadius: 13, style: .continuous).fill(Color.surfaceRaised)
+                            }
+                        }
+                        .offset(y: top)
                 }
             }
-            .widgetAccentable()
+            .clipShape(.rect(cornerRadius: 16, style: .continuous))
+            .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(item.done ? String(localized: "Mark \(item.title) not done")
                                       : String(localized: "Mark \(item.title) done"))
     }
-}
 
-/// A ritual as a little sticker card, like the ones on Today, with a check
-/// that works right from the Home Screen.
-struct RitualTile: View {
-    let item: RitualItem
-    var tilt: Double = 0
-    var titleSize: CGFloat = 13
-    @Environment(\.widgetIsFullColor) private var fullColor
-
-    var body: some View {
-        let ink = fullColor ? (item.tone == .indigo ? Color.white : item.tone.deep) : Color.primary
-        Button(intent: ToggleRitualIntent(ritual: item.entity)) {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .top, spacing: 0) {
-                    Image(systemName: item.symbol)
-                        .font(.system(size: titleSize + 3, weight: .bold))
-                    Spacer(minLength: 2)
-                    if item.target > 1 && !item.done {
-                        Text("\(item.tally)/\(item.target)")
-                            .font(.allo(size: 11, weight: .heavy).monospacedDigit())
-                            .padding(.horizontal, 6)
-                            .frame(height: 20)
-                            .background(ink.opacity(0.14), in: .capsule)
-                    } else if item.done {
-                        Image(systemName: "checkmark.circle.fill")
-                            .font(.system(size: 20, weight: .bold))
-                            .symbolRenderingMode(.palette)
-                            .foregroundStyle(fullColor ? item.tone.fill : Color.primary.opacity(0.4), ink)
-                    } else {
-                        Circle().strokeBorder(ink.opacity(0.45), lineWidth: 2)
-                            .frame(width: 20, height: 20)
-                    }
-                }
-                Spacer(minLength: 4)
-                Text(item.title)
-                    .font(.allo(size: titleSize, weight: .heavy))
-                    .tracking(-0.3)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.75)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .foregroundStyle(ink)
-            .padding(10)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background {
-                if fullColor {
-                    StickerFinish(shape: RoundedRectangle(cornerRadius: 18, style: .continuous), tone: item.tone)
-                } else {
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .fill(Color.primary.opacity(item.done ? 0.22 : 0.1))
-                }
-            }
-            .saturation(item.done ? 0.85 : 1)
-            .rotationEffect(.degrees(tilt))
-            .widgetAccentable()
+    @ViewBuilder
+    private func check(_ ink: Color) -> some View {
+        if item.target > 1 && !item.done {
+            // Counted ones show how far along they are; a tap adds one.
+            Text("\(item.tally)/\(item.target)")
+                .font(.allo(size: 13, weight: .heavy).monospacedDigit())
+                .foregroundStyle(ink)
+                .frame(height: 20)
+                .widgetAccentable()
+        } else {
+            tick(ink)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(item.done ? String(localized: "\(item.title), done") : item.title)
+    }
+
+    private func tick(_ ink: Color) -> some View {
+        ZStack {
+            if item.done {
+                Circle().fill(fullColor ? ink : Color.primary.opacity(0.25))
+                Image(systemName: "checkmark")
+                    .font(.system(size: 9, weight: .black))
+                    .foregroundStyle(fullColor ? item.tone.fill : Color.primary)
+            } else {
+                Circle().strokeBorder(ink, lineWidth: 2)
+            }
+        }
+        .frame(width: 20, height: 20)
+        .widgetAccentable()
     }
 }

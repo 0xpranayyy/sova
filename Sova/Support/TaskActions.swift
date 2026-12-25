@@ -15,6 +15,8 @@ struct TaskSnapshot {
     let repeatRaw: String
     let goal: Goal?
     let checklist: [ChecklistItem]
+    let deferCount: Int
+    let originalDue: Date?
 
     init(_ task: TaskItem) {
         title = task.title; notes = task.notes; dueDate = task.dueDate; hasTime = task.hasTime
@@ -22,6 +24,8 @@ struct TaskSnapshot {
         completedAt = task.completedAt; createdAt = task.createdAt; goal = task.goal
         repeatRaw = task.repeatRaw
         checklist = task.checklist
+        deferCount = task.deferCount
+        originalDue = task.originalDue
     }
 
     func restore(in context: ModelContext) {
@@ -34,6 +38,8 @@ struct TaskSnapshot {
         task.repeatRaw = repeatRaw
         task.goal = goal
         task.checklist = checklist
+        task.deferCount = deferCount
+        task.originalDue = originalDue
         context.insert(task)
         TaskAlerts.schedule(task)
         SovaRefresh.changed(context)

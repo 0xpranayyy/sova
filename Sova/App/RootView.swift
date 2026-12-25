@@ -109,8 +109,7 @@ struct MainTabView: View {
         }
         .modifier(BadgeWatcher())
         .fullScreenCover(item: $router.unlockedBadge) { badge in
-            BadgeUnlockView(badge: badge, collected: router.badgeCollection.earned,
-                            total: router.badgeCollection.total) {
+            BadgeUnlockView(badge: badge) {
                 router.unlockedBadge = nil
             }
         }
@@ -167,9 +166,11 @@ struct ToastBar: View {
             if let toast = router.toast {
                 HStack(spacing: 12) {
                     Text(toast.message)
-                        .font(.allo(.subheadline))
+                        .font(.allo(.subheadline, .semibold))
                         .foregroundStyle(Color.ink)
-                        .lineLimit(1)
+                        .lineLimit(4)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.vertical, 14)
                     Spacer(minLength: 8)
                     if let undo = toast.undo {
                         Button {
@@ -186,8 +187,8 @@ struct ToastBar: View {
                 }
                 .padding(.leading, 18)
                 .padding(.trailing, 10)
-                .frame(height: 52)
-                .glassEffect(.regular, in: .capsule)
+                .frame(minHeight: 52)
+                .glassEffect(.regular, in: .rect(cornerRadius: 26, style: .continuous))
                 .transition(.move(edge: .bottom).combined(with: .opacity))
                 .id(toast.id)
             }

@@ -74,7 +74,7 @@ struct TaskRow: View {
                                color: task.isOverdue ? Color.danger : .inkTertiary))
         }
         if task.keepsSlipping {
-            parts.append(.init(text: String(localized: "Moved \(task.deferCount)×"), color: StickerTone.orange.deep))
+            parts.append(.init(text: String(localized: "Moved \(task.deferCount)×"), color: StickerTone.orange.onPage))
         }
         if showGoal, let goal = task.goal {
             parts.append(.init(text: goal.title))

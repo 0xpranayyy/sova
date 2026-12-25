@@ -31,37 +31,42 @@ extension Color {
 
 // MARK: - Semantic tokens
 //
-// Near-white page, deep ink, and Allo's palette (see Components/Sticker.swift)
-// used as big flat blocks with tonal text.
+// Flat poster colors: navy ink on saturated blocks, a pale blue page, white
+// cards. No shadows, rings or gradients; depth comes from one panel's rounded
+// top sitting over the next, and from things tucked behind it.
 
 extension Color {
-    static let ink = Color(light: 0x15102E, dark: 0xF4F1FF)
+    static let ink = Color(light: 0x0A1C38, dark: 0xF3F8FF)
     static let night = Color.ink
+    /// Navy in both modes: text on any of the bright colors.
+    static let navy = Color(hex: 0x0A1C38)
     /// Priority marks and overdue text.
-    static let ember = Color(hex: 0xE63E2E)
+    static let ember = Color(light: 0xC93A1E, dark: 0xFF8A6E)
 
-    /// Near-white paper by day, deep indigo night after dark.
-    static let canvas = Color(light: 0xFAF5EC, dark: 0x0E0B1F)
-    static let inkSecondary = Color.ink.opacity(0.5)
-    static let inkTertiary = Color.ink.opacity(0.3)
-    static let inkInverse = Color(light: 0xFFFFFF, dark: 0x15102E)
-    static let well = Color.ink.opacity(0.06)
+    /// The page: pale blue by day, navy after dark.
+    static let canvas = Color(light: 0xE6F3FE, dark: 0x0A1C38)
+    static let inkSecondary = Color.ink.opacity(0.68)
+    static let inkTertiary = Color.ink.opacity(0.42)
+    static let inkInverse = Color(light: 0xFFFFFF, dark: 0x0A1C38)
+    static let well = Color.ink.opacity(0.08)
     /// Cards, fields and round buttons.
-    static let surface = Color(light: 0xFFFFFF, dark: 0x1B1636)
-    static let surfaceRaised = Color(light: 0xFFFFFF, dark: 0x231D42)
+    static let surface = Color(light: 0xFFFFFF, dark: 0x18305A)
+    static let surfaceRaised = Color(light: 0xFFFFFF, dark: 0x24427A)
     /// Small chips inside a card (time labels).
-    static let surfaceMuted = Color(light: 0xF1E9DA, dark: 0x2A2347)
-    static let hairline = Color(light: UIColor(hex: 0x15102E, alpha: 0.07), dark: UIColor(white: 1, alpha: 0.08))
+    static let surfaceMuted = Color(light: 0xE6F3FE, dark: 0x24427A)
+    static let hairline = Color.ink.opacity(0.1)
+    /// A full-width panel that breaks up the page.
+    static let panel = Color(light: 0x0A1C38, dark: 0x18305A)
     static let danger = Color.ember
     /// Green for good news, readable on the page in both modes.
-    static let positive = Color(light: 0x0B5A3C, dark: 0x4DF2B0)
-    /// A soft warm shadow that sits well on cream.
-    static let cardShadow = Color(light: UIColor(red: 60 / 255, green: 40 / 255, blue: 10 / 255, alpha: 0.07),
-                                  dark: UIColor(white: 0, alpha: 0.35))
+    static let positive = Color(light: 0x0F6E43, dark: 0x4FE09A)
     /// The owl's pale yellow belly.
     static let owlBelly = Color(hex: 0xFFF4A8)
-    /// Overdue and warning text on white.
-    static let alertInk = Color(hex: 0xC21E5A)
+    /// The owl's own colors, from the logo. They never follow the theme.
+    static let owlBody = Color(hex: 0xFFE94D)
+    static let owlEye = Color(hex: 0x2B1677)
+    /// Overdue and warning text on the page.
+    static let alertInk = Color.ember
 
     static let skyMorning = StickerTone.orange.fill
     static let skyAfternoon = StickerTone.yellow.fill

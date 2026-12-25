@@ -119,6 +119,21 @@
 - **The owl, watchOS:** `WatchShared/WatchOwl.swift`. `WatchOwl` is a static `Canvas` drawing with `lid`, `wingLeft`, `wingRight` and `breath` inputs. `LiveWatchOwl` drives them from one `TimelineView` clock (30 fps), using `OwlMotion`: breath 1.2% over 3.6 s, wings 1.8° / 1.5° on 3.1 s / 3.7 s, and a 7.2 s blink loop (one blink, then a double). Complications use the static `WatchOwl`.
 - **The film owl:** `owl()` and `hopState()` in the film renderer (scratchpad, not committed). It uses the same tokens as the apps.
 
+### The scenes
+Every tab opens on a `Poster`: one flat saturated color up to the top of the screen, a big sentence-case headline with a period, and real things standing behind the rounded sheet that slides over it. Today (`DayHeaderCard`) changes color with the time of day and shows what's left as slips and cards beside the owl; each one sinks behind the sheet when it's done. Tasks is a folder per day (`WeekFolders`), Rituals a garden (`RitualGarden`), Goals a mountain (`GoalSummit`), Insights a constellation (`WeekConstellation`). Shared pieces are in `Components/Scenes/SceneKit.swift`.
+
+Onboarding uses the same idea: the sheet stays and glides to each onboarding step's height while the poster changes color, the owl stays put, and each pick rises beside it. A badge rises from behind its sheet, with a burst only the first time.
+
+The editors are the same poster (`EditorPage`): the name is typed as the headline, the color floods the poster when it's picked, and each choice rises beside the owl. Widgets are small posters too (`SovaWidgets/WidgetParts.swift`); they share `Thing` through `Shared/Theme/Things.swift`.
+
+The paywall is a pink poster (`PlusView`) and the Watch follows the same look on black: posters are rounded blocks below the clock, so the white time always reads (`WatchShared/WatchPieces.swift`). Complications on tinted faces use the owl's `stencil` drawing, with the eyes cut out.
+
+A goal's own page is a poster in its color, and the end of the day is a violet one (`DayCompleteView`). That one has no entrance of its own: the ring wave that lands on it is the entrance.
+
+The app icons are the same flat owl, one solid color each with a lighter disc behind it. Their vector sources are in `marketing/brand/icons`; export at 1024 px with no transparency, and at 240 px for the `IconPreview` images.
+
+The look: navy ink on flat blocks (sky, coral, green, pink, yellow, violet), white cards on a pale blue page. No shadows, gradients, rings or tracked capitals. Only objects lean; cards and text stay straight. A scene plays once when it appears, then only the owl moves.
+
 ### The owner's rules
 - 2026-11-21: "stick to the original branding, use original logo". Flat sticker colors only, no gradients, glows or glass in brand motion.
 - Celebrations (Day done, poke) may be playful; everything seen often stays calm.

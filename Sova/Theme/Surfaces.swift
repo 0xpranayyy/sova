@@ -1,13 +1,14 @@
 import SwiftUI
 
-// Content is either a white card with a soft ring, or a flat block of one
-// Allo color with tonal text. Liquid Glass stays on the system tab bar,
-// sheets and the undo bar.
+// Content is either a flat white card or a flat block of one color with navy
+// text. Nothing has a shadow, a ring or a sheen. Liquid Glass stays on the
+// system tab bar, sheets and the undo bar.
 
 /// The corner radii every card in Sova uses, so the app reads as one hand.
 enum Radius {
-    /// Big indigo hero cards at the top of each tab.
+    /// Big cards, and the sheet that slides over a poster.
     static let hero: CGFloat = 32
+    static let sheet: CGFloat = 38
     /// White cards and rows.
     static let card: CGFloat = 24
     /// Sticker tiles.
@@ -18,42 +19,27 @@ enum Radius {
 }
 
 extension View {
-    /// The white card's fill, shadow and ring, for cards that set their own
-    /// padding. Same as `surface`, so every white card matches.
+    /// The white card's fill, for cards that set their own padding.
     func cardBackground(_ radius: CGFloat = Radius.card) -> some View {
-        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        return self
-            .background(Color.surface.shadow(.drop(color: Color.cardShadow, radius: 14, y: 7)), in: shape)
-            .overlay(shape.strokeBorder(Color.hairline, lineWidth: 1.5))
+        background(Color.surface, in: .rect(cornerRadius: radius, style: .continuous))
     }
 
     /// A white card. Pass `tint` to fill it with a flat color instead.
     func surface(cornerRadius: CGFloat = 24, padding: CGFloat = 16, tint: Color? = nil,
                  interactive: Bool = false) -> some View {
-        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        return self
+        self
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background((tint ?? Color.surface).shadow(.drop(color: Color.night.opacity(0.06), radius: 14, y: 7)), in: shape)
-            .overlay(shape.strokeBorder(Color.hairline, lineWidth: tint == nil ? 1.5 : 0))
+            .background(tint ?? Color.surface, in: .rect(cornerRadius: cornerRadius, style: .continuous))
     }
 
-    /// A flat block in one Allo tone.
+    /// A flat block in one color.
     func block(_ tone: StickerTone, cornerRadius: CGFloat = 30, padding: CGFloat = 20) -> some View {
-        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        return self
+        self
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .foregroundStyle(tone == .indigo ? Color.white : tone.deep)
-            .background {
-                // A sticker: its color, a soft shadow in a deeper shade of
-                // itself, a gentle sheen from the top, and a bright top edge.
-                shape.fill(tone.fill.shadow(.drop(color: tone.shadow, radius: 16, y: 9)))
-                shape.fill(LinearGradient(colors: [Color.white.opacity(0.22), .clear, Color.black.opacity(0.04)],
-                                          startPoint: .top, endPoint: .bottom))
-                shape.strokeBorder(LinearGradient(colors: [Color.white.opacity(0.55), .clear],
-                                                  startPoint: .top, endPoint: .center), lineWidth: 1.2)
-            }
+            .foregroundStyle(tone.deep)
+            .background(tone.fill, in: .rect(cornerRadius: cornerRadius, style: .continuous))
     }
 }
 
@@ -93,7 +79,7 @@ struct BigButtonStyle: ButtonStyle {
     }
 }
 
-/// The quiet partner of a big button: white with a soft ring.
+/// The quiet partner of a big button: plain white.
 struct QuietButtonStyle: ButtonStyle {
     var height: CGFloat = 50
 
@@ -104,7 +90,6 @@ struct QuietButtonStyle: ButtonStyle {
             .padding(.horizontal, 20)
             .frame(minHeight: height)
             .background(Color.surface, in: .capsule)
-            .overlay(Capsule().strokeBorder(Color.hairline, lineWidth: 1.5))
             .scaleEffect(configuration.isPressed ? 0.95 : 1)
             .animation(.spring(response: 0.22, dampingFraction: 0.6), value: configuration.isPressed)
             .sovaFeedback(.impact(flexibility: .soft, intensity: 0.4), trigger: configuration.isPressed) { _, pressed in pressed }
