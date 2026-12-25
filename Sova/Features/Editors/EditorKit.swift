@@ -526,17 +526,6 @@ struct EditorSaveBar: View {
     }
 }
 
-/// The close button for a sheet's toolbar.
-struct EditorCloseButton: ToolbarContent {
-    let action: () -> Void
-
-    var body: some ToolbarContent {
-        ToolbarItem(placement: .cancellationAction) {
-            Button(role: .close, action: action)
-        }
-    }
-}
-
 extension StickerTone {
     /// For system date pickers on a card, where the fill can be too pale.
     var control: Color { self == .indigo ? StickerTone.cyan.lip : lip }

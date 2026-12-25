@@ -206,14 +206,15 @@ private struct ShareHeader: View {
     }
 }
 
-/// The app icon, drawn: the yellow owl on indigo.
+/// The app icon, small.
 struct SovaTile: View {
     let size: CGFloat
 
     var body: some View {
-        OwlMark(size: size * 0.62, blinks: false, reactsToTap: false)
+        Image("IconPreview-Default")
+            .resizable()
             .frame(width: size, height: size)
-            .background(Color.owlEye, in: .rect(cornerRadius: size * 0.23, style: .continuous))
+            .clipShape(.rect(cornerRadius: size * 0.23, style: .continuous))
     }
 }
 

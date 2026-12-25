@@ -130,6 +130,8 @@ The paywall is a pink poster (`PlusView`) and the Watch follows the same look on
 
 A goal's own page is a poster in its color, and the end of the day is a violet one (`DayCompleteView`). That one has no entrance of its own: the ring wave that lands on it is the entrance.
 
+The app icons are the same flat owl, one solid color each with a lighter disc behind it. Their vector sources are in `marketing/brand/icons`; export at 1024 px with no transparency, and at 240 px for the `IconPreview` images.
+
 The look: navy ink on flat blocks (sky, coral, green, pink, yellow, violet), white cards on a pale blue page. No shadows, gradients, rings or tracked capitals. Only objects lean; cards and text stay straight. A scene plays once when it appears, then only the owl moves.
 
 ### The owner's rules
