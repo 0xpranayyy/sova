@@ -12,8 +12,10 @@ struct TodayView: View {
     @Environment(WaveDirector.self) private var waves
     @Environment(\.requestReview) private var requestReview
     @State private var showSettings = false
-    /// Finished parts of the day you've unfolded again.
-    @State private var expanded: Set<DaySection> = []
+    /// Whether the finished tasks at the end of the day are unfolded.
+    @State private var showsDone = false
+    /// Bumps a moment after a tick, so what's done tidies itself away.
+    @State private var settles = 0
 
     private let captureTip = QuickCaptureTip()
     private let swipeTip = SwipeTip()
@@ -95,14 +97,17 @@ struct TodayView: View {
         let entries = TimelineEntry.build(tasks: tasks, routines: routines)
         let done = entries.filter(\.isDone)
         let upNext = next(in: entries)
-        let todaysRituals = routines.filter { $0.isScheduled(on: .now) }
+        let _ = settles
+        let scheduled = routines.filter { $0.isScheduled(on: .now) }
+        // Kept rituals move behind the ones still waiting.
+        let todaysRituals = scheduled.filter { !$0.isSettled } + scheduled.filter(\.isSettled)
         let ritualsDone = todaysRituals.filter { $0.isDone(on: .now) }.count
         let taskEntries = entries.filter { !$0.isRoutine }
         let doneTasks = taskEntries.filter(\.isDone)
         let streak = routines.map(\.streak).max() ?? 0
-        let timeline = Self.timelineItems(taskEntries, expanded: expanded)
+        let timeline = Self.timelineItems(taskEntries, showsDone: showsDone)
         let openTaskCount = taskEntries.filter { !$0.isDone }.count
-        let upcoming = tasks.filter { !$0.isDone && ($0.dueDate.map { $0 >= Date.now.endOfDay } ?? false) }
+        let upcoming = tasks.filter { !$0.isDone && !$0.isNextRound && ($0.dueDate.map { $0 >= Date.now.endOfDay } ?? false) }
             .sorted { ($0.dueDate ?? .distantFuture) < ($1.dueDate ?? .distantFuture) }
 
         NavigationStack {
@@ -157,12 +162,14 @@ struct TodayView: View {
                         case .header(let section, let done, let total):
                             TimelineSectionHeader(section: section, done: done, total: total)
                                 .cardRow(top: 14, bottom: 6)
-                        case .folded(let section, let count):
-                            FoldedSection(section: section, count: count) {
-                                withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { _ = expanded.insert(section) }
+                        case .done(let count):
+                            DoneToday(count: count, isOpen: showsDone) {
+                                withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { showsDone.toggle() }
                                 Haptics.soft(0.4)
                             }
-                            .cardRow(top: 10, bottom: 2)
+                            .cardRow(top: 16, bottom: 4)
+                        case .finished(let entry):
+                            doneRow(entry)
                         case .now:
                             NowMarker().cardRow(top: 8, bottom: 8)
                         case .row(let entry):
@@ -185,6 +192,7 @@ struct TodayView: View {
             .readableMargins()
             .posterPage(DayPart.current.harmony.bg)
             .toolbarVisibility(.hidden, for: .navigationBar)
+            .settling(after: done.count, $settles)
             .sheet(isPresented: $showSettings) { SettingsView() }
             .refreshable {
                 // Pull down and the owl says something nice about your day.
@@ -234,11 +242,23 @@ struct TodayView: View {
         }
     }
 
-    /// The day's tasks as a timeline: a header per part of the day, a Now
-    /// marker where you are, and finished past parts folded to one line.
-    static func timelineItems(_ entries: [TimelineEntry], expanded: Set<DaySection>) -> [TimelineItem] {
+    @ViewBuilder
+    private func doneRow(_ entry: TimelineEntry) -> some View {
+        if case .task(let task) = entry.source {
+            DayRow(entry: entry) { open(entry) }
+                .cardRow(top: 3, bottom: 3)
+                .taskSwipeActions(task)
+                .transition(.opacity)
+        }
+    }
+
+    /// The day's tasks as a timeline: a header per part of the day and a Now
+    /// marker where you are. What's done leaves for one line at the end.
+    static func timelineItems(_ all: [TimelineEntry], showsDone: Bool) -> [TimelineItem] {
         let now = Date.now
         let current = DaySection.current
+        let finished = all.filter(\.isSettled).sorted { ($0.finishedAt ?? .distantPast) > ($1.finishedAt ?? .distantPast) }
+        let entries = all.filter { !$0.isSettled }
         let present = DaySection.allCases.filter { section in entries.contains { $0.section == section } }
         let timed: Set<DaySection> = [.morning, .afternoon, .evening]
         let hasTimed = present.contains { timed.contains($0) }
@@ -250,13 +270,9 @@ struct TodayView: View {
                 items.append(.now)
                 placedNow = true
             }
-            let done = rows.filter(\.isDone).count
-            let finishedPast = done == rows.count && timed.contains(section) && section.rawValue < current.rawValue
-            if finishedPast && !expanded.contains(section) {
-                items.append(.folded(section, rows.count))
-                continue
-            }
-            items.append(.header(section, done, rows.count))
+            // Counts what's already tidied away too.
+            let whole = all.filter { $0.section == section }
+            items.append(.header(section, whole.filter(\.isDone).count, whole.count))
             for row in rows {
                 if !placedNow && section == current, let time = row.dueTime, time > now {
                     items.append(.now)
@@ -270,6 +286,10 @@ struct TodayView: View {
             }
         }
         if !placedNow { items.append(.now) }
+        if !finished.isEmpty {
+            items.append(.done(finished.count))
+            if showsDone { items += finished.map { .finished($0) } }
+        }
         return items
     }
 
@@ -636,7 +656,9 @@ struct DayRow: View {
         if entry.section == .overdue, let due = t.dueDate {
             return String(localized: "Was due \(due.formatted(.dateTime.month(.abbreviated).day()))")
         }
-        return t.goal?.title ?? (t.notes.isEmpty ? String(localized: "Task") : t.notes)
+        if let goal = t.goal { return goal.title }
+        if !t.notes.isEmpty { return t.notes }
+        return t.repeatRule == .none ? String(localized: "Task") : t.repeatRule.label
     }
 
     private func time(_ t: TaskItem) -> String? {
@@ -660,15 +682,16 @@ struct DayRow: View {
 /// One line of Today's timeline.
 enum TimelineItem: Identifiable {
     case header(DaySection, Int, Int)
-    case folded(DaySection, Int)
     case row(TimelineEntry)
+    case done(Int)
+    case finished(TimelineEntry)
     case now
 
     var id: String {
         switch self {
         case .header(let section, _, _): "h\(section.rawValue)"
-        case .folded(let section, _): "f\(section.rawValue)"
-        case .row(let entry): entry.id
+        case .row(let entry), .finished(let entry): entry.id
+        case .done: "done"
         case .now: "now"
         }
     }

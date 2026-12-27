@@ -7,7 +7,8 @@ struct DayLoad {
     let counts: [Date: Int]
     /// Late tasks. They weigh on today until they're done.
     let overdue: Int
-    /// Everything open, dated or not.
+    /// Everything open, dated or not. A daily task already done today doesn't
+    /// count again just because tomorrow's is waiting.
     let open: Int
 
     init(_ tasks: [TaskItem]) {
@@ -22,7 +23,7 @@ struct DayLoad {
             if day < end { counts[day, default: 0] += 1 }
         }
         self.counts = counts
-        open = tasks.count
+        open = tasks.filter { !$0.isNextRound }.count
         overdue = tasks.filter { !$0.isDone && ($0.dueDate ?? .distantFuture) < today }.count
     }
 

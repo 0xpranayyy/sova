@@ -50,12 +50,13 @@ struct TaskSnapshot {
 enum TaskActions {
     static func toggle(_ task: TaskItem, router: AppRouter?) {
         let context = task.modelContext
-        withAnimation(.spring(response: 0.4, dampingFraction: 0.82)) { task.toggle() }
-        TaskAlerts.schedule(task)
-        // A repeating task hands its repeat on to the next occurrence.
-        let next = task.isDone ? spawnNext(after: task) : nil
+        let finishing = !task.isDone
+        var next: TaskItem?
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.82)) {
+            if finishing { next = task.complete() } else { task.reopen() }
+        }
         SovaRefresh.changed(context)
-        guard task.isDone, let router else { return }
+        guard finishing, let router else { return }
         let lowered = task.title.lowercased()
         let owlish = ["owl", "sova", "hoot"].contains { lowered.contains($0) }
         if owlish { Haptics.owl() }
@@ -65,19 +66,9 @@ enum TaskActions {
         router.show(Toast(message: message) {
             // Only reopen it if it's still done (it may have been unticked since).
             guard task.isDone else { return }
-            if let next {
-                task.repeatRaw = next.repeatRaw
-                TaskAlerts.cancel(next)
-                context?.delete(next)
-            }
-            withAnimation(.spring(response: 0.4, dampingFraction: 0.82)) { task.toggle() }
-            TaskAlerts.schedule(task)
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.82)) { task.reopen() }
             SovaRefresh.changed(context)
         })
-    }
-
-    private static func spawnNext(after task: TaskItem) -> TaskItem? {
-        task.spawnNextOccurrence()
     }
 
     static func delete(_ task: TaskItem, context: ModelContext, router: AppRouter?) {

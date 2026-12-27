@@ -255,7 +255,7 @@ Shared/               used by the app and the widgets
 SovaWidgets/          Today, My Day, Rituals and Lock Screen widgets
 Config/               entitlements and Info.plist keys
 docs/                 the website on GitHub Pages
-marketing/            launch film, App Store screenshots, banners and listing copy
+marketing/            launch film, brand kit, social images, App Store screenshots and listing copy
 ```
 
 <br>
@@ -269,6 +269,8 @@ Everything for the App Store lives in [`marketing/app-store`](marketing/app-stor
 | [`LISTING-PACK.md`](marketing/app-store/LISTING-PACK.md) | Every App Store Connect field, ready to paste |
 | [`PUBLISHING.md`](marketing/app-store/PUBLISHING.md) | The step-by-step checklist from accounts to Submit |
 | [`CLOUD-BUILD.md`](marketing/app-store/CLOUD-BUILD.md) | Build, sign and upload to TestFlight from GitHub, with no Mac |
+| [`marketing/brand`](marketing/brand) | The brand kit: guidelines, logos, colors, fonts, drawings, wallpapers |
+| [`marketing/SCRIPT.md`](marketing/SCRIPT.md) | The launch film, shot by shot, and how to rebuild it |
 | [`GROWTH-PLAN.md`](marketing/app-store/GROWTH-PLAN.md) | Search ranking, featuring and the Apple Design Awards |
 | [`6.9-inch/`](marketing/app-store/6.9-inch) | App Store screenshots in upload order |
 
@@ -278,7 +280,7 @@ Everything for the App Store lives in [`marketing/app-store`](marketing/app-stor
 
 - **Typeface:** [Allo](https://github.com/joshpuckett/allo) by Josh Puckett, under the SIL Open Font License 1.1. The license ships in `Shared/Fonts/Allo-OFL.txt`.
 - **Transitions:** [Distortion Waves](https://github.com/Jakubantalik/Libraries.dev) (`DistortionWavesKit`) by Jakub Antalik, from libraries.dev, under the MIT License.
-- **Website:** GSAP, Lenis and Lucide icons. See the [acknowledgments](https://0xpranayyy.github.io/sova/acknowledgments.html).
+- **Website:** plain HTML, CSS and JavaScript, no libraries. See the [acknowledgments](https://0xpranayyy.github.io/sova/acknowledgments.html).
 
 <br>
 

@@ -46,25 +46,7 @@ struct ToggleTaskIntent: AppIntent {
         let context = SovaStore.workContext()
         let tasks = (try? context.fetch(FetchDescriptor<TaskItem>())) ?? []
         guard let task = tasks.first(where: { $0.alertID == taskID }) else { return .result() }
-        if task.isDone {
-            // Unticking: take back the next occurrence that ticking created,
-            // and hand its repeat back, the same as Undo in the app.
-            if task.repeatRule == .none, let finished = task.completedAt,
-               let spawned = tasks.first(where: { other in
-                   !other.isDone && other !== task && other.repeatRule != .none
-                       && other.title == task.title && other.goal == task.goal
-                       && other.createdAt >= finished.addingTimeInterval(-2)
-               }) {
-                task.repeatRaw = spawned.repeatRaw
-                TaskAlerts.cancel(spawned)
-                context.delete(spawned)
-            }
-            task.toggle()
-        } else {
-            task.toggle()
-            task.spawnNextOccurrence()
-        }
-        TaskAlerts.schedule(task)
+        if task.isDone { task.reopen() } else { task.complete() }
         SovaRefresh.changed(context)
         return .result()
     }
