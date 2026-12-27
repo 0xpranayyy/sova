@@ -5,7 +5,7 @@ An App Preview is the short video that autoplays, without sound, on the App Stor
 - **footage captured from the app itself**: no people, no hands, no device frames, no footage of other apps
 - text captions are fine
 
-The marketing film (`marketing/Sova-intro.mp4`) is for social media. It can't be used here.
+The marketing film (`marketing/Sova-Launch-Film.mp4`) is for social media. It can't be used here.
 
 The plan: record six short clips of the real app, run one script, and upload.
 

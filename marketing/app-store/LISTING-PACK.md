@@ -178,7 +178,7 @@ App Store Connect groups iPhones by display class. Upload to two tabs, in the or
 
 Also fill **iPad 13-inch** from `marketing/app-store/13-inch-iPad/` (2064 × 2752) and **Apple Watch** from `marketing/app-store/apple-watch/` (422 × 514). Leave iPhone Duo empty. `6.7-inch/` (1290 × 2796) also fits the large tab if you ever need it.
 
-**App Preview (optional):** record the six clips in `preview/PREVIEW.md`, then run `preview/make-preview.sh`. (`marketing/Sova-intro.mp4` is a marketing film for social media; App Previews must be footage of the app itself.)
+**App Preview (optional):** record the six clips in `preview/PREVIEW.md`, then run `preview/make-preview.sh`. (`marketing/Sova-Launch-Film.mp4` is a marketing film for social media; App Previews must be footage of the app itself.)
 
 ### Build
 Choose the build uploaded from Xcode or the cloud build. Encryption is already declared in the app, so you won't be asked.

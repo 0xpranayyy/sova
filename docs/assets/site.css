@@ -128,3 +128,6 @@ h3{font-weight:800;font-size:22px;letter-spacing:-.03em;line-height:1.2}
 .foot-col a:hover{color:#fff}
 .foot-end{display:flex;flex-wrap:wrap;gap:6px 24px;justify-content:space-between;margin-top:52px;font-size:14px;color:#B4C2D6}
 @media (max-width:820px){.foot-grid{grid-template-columns:1fr 1fr}.foot-grid>:first-child{grid-column:1/-1}}
+.film{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:clamp(22px,3vw,44px);background:var(--cyan)}
+.wrap>.film{margin-top:clamp(28px,4vw,56px)}
+.doc .film{margin-bottom:12px}

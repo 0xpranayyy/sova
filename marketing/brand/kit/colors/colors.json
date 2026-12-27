@@ -1,0 +1,122 @@
+[
+  {
+    "name": "Navy",
+    "hex": "#0A1C38",
+    "rgb": [
+      10,
+      28,
+      56
+    ],
+    "use": "Words, buttons, night"
+  },
+  {
+    "name": "Sky",
+    "hex": "#4DB3FF",
+    "rgb": [
+      77,
+      179,
+      255
+    ],
+    "use": "Day, and our first choice"
+  },
+  {
+    "name": "Coral",
+    "hex": "#FF6B4A",
+    "rgb": [
+      255,
+      107,
+      74
+    ],
+    "use": "Evening, adding a task"
+  },
+  {
+    "name": "Pink",
+    "hex": "#FFB1D0",
+    "rgb": [
+      255,
+      177,
+      208
+    ],
+    "use": "Dawn, goals"
+  },
+  {
+    "name": "Sunshine",
+    "hex": "#FFD23F",
+    "rgb": [
+      255,
+      210,
+      63
+    ],
+    "use": "Up next, highlights"
+  },
+  {
+    "name": "Leaf",
+    "hex": "#34C77F",
+    "rgb": [
+      52,
+      199,
+      127
+    ],
+    "use": "Rituals, done"
+  },
+  {
+    "name": "Lime",
+    "hex": "#B8E550",
+    "rgb": [
+      184,
+      229,
+      80
+    ],
+    "use": "Search, small accents"
+  },
+  {
+    "name": "Lilac",
+    "hex": "#A5A3FF",
+    "rgb": [
+      165,
+      163,
+      255
+    ],
+    "use": "Plus, small accents"
+  },
+  {
+    "name": "Violet",
+    "hex": "#5456DA",
+    "rgb": [
+      84,
+      86,
+      218
+    ],
+    "use": "The icon, all done"
+  },
+  {
+    "name": "Night",
+    "hex": "#1E4FA8",
+    "rgb": [
+      30,
+      79,
+      168
+    ],
+    "use": "Late evening"
+  },
+  {
+    "name": "Ice",
+    "hex": "#E6F3FE",
+    "rgb": [
+      230,
+      243,
+      254
+    ],
+    "use": "Sheets and backgrounds"
+  },
+  {
+    "name": "Owl",
+    "hex": "#FFE94D",
+    "rgb": [
+      255,
+      233,
+      77
+    ],
+    "use": "Only the owl"
+  }
+]
