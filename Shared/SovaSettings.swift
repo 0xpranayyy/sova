@@ -19,6 +19,7 @@ enum SovaSettings {
         static let dayCompleteShown = "dayCompleteShown"
         static let pendingAction = "pendingAction"     // a LaunchAction to run on open
         static let pendingTask = "pendingTask"         // a task's alertID to open
+        static let changedOutside = "changedOutside"   // a widget changed the store since the app looked
         static let userName = "userName"           // mirrored to the App Group for widgets
     }
 

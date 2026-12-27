@@ -68,13 +68,12 @@ enum RepeatRule: String, CaseIterable, Identifiable {
         }
     }
 
-    /// The first occurrence after `date` that lands today or later, so a
-    /// repeating task finished late doesn't come back already overdue.
-    /// For a task with a time, the next occurrence after now; otherwise the
-    /// next one from today on.
-    func next(after date: Date, hasTime: Bool = false) -> Date? {
+    /// The first occurrence after `date` that lands on a day after today, so
+    /// a repeating task finished late counts for today and doesn't come
+    /// straight back. Until 5 AM it's still last night, as in the greeting.
+    func next(after date: Date, now: Date = .now) -> Date? {
         guard var next = step(date) else { return nil }
-        let floor = hasTime ? Date.now : Date.now.startOfDay
+        let floor = now.addingTimeInterval(-5 * 3600).startOfDay.adding(days: 1)
         var guardrail = 0
         while next < floor && guardrail < 2000 {
             guard let n = step(next) else { break }

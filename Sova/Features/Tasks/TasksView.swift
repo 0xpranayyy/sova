@@ -17,6 +17,8 @@ struct TasksView: View {
     @State private var filter: TaskFilter = .all
     @State private var showDone = false
     @State private var clearedCheers = 0
+    /// Bumps a moment after a tick, so what's done leaves the list.
+    @State private var settles = 0
 
     init() {
         _open = Query(filter: #Predicate<TaskItem> { !$0.isDone }, sort: \TaskItem.createdAt, order: .reverse)
@@ -29,10 +31,13 @@ struct TasksView: View {
     var body: some View {
         let today = Date.now.startOfDay
         let weekAgo = today.adding(days: -7)
-        let doneThisWeek = recentlyDone.filter { ($0.completedAt ?? .distantPast) >= weekAgo }
+        let _ = settles
+        // Ticked just now: these stay in their place for a moment.
+        let leaving = Array(recentlyDone.prefix { $0.justFinished })
+        let doneThisWeek = recentlyDone.filter { !$0.justFinished && ($0.completedAt ?? .distantPast) >= weekAgo }
         // A filter with nothing left lets go, since its chip is gone too.
         let active: TaskFilter = open.contains(where: filter.matches) ? filter : .all
-        let filtered = open.filter(active.matches)
+        let filtered = (open + leaving).filter(active.matches)
         let groups = TaskGroup.build(filtered, focus: focusDay)
         // Late means from an earlier day; a time that passed today is still today.
         let load = DayLoad(open)
@@ -49,7 +54,7 @@ struct TasksView: View {
 
                 TipView(TasksTabTip()).cardRow(bottom: 10)
 
-                if open.isEmpty {
+                if open.isEmpty && leaving.isEmpty {
                     AllClear(hadTasks: !doneThisWeek.isEmpty, cheers: clearedCheers) { router.sheet = .newTask(nil) }
                         .cardRow(top: 4)
                 } else {
@@ -69,7 +74,7 @@ struct TasksView: View {
                     ForEach(groups) { group in
                         GroupHeader(group: group) {
                             if group.kind == .overdue {
-                                TaskActions.moveOverdueToToday(group.tasks, router: router)
+                                TaskActions.moveOverdueToToday(group.tasks.filter { !$0.isDone }, router: router)
                             }
                         }
                         .cardRow(top: 20, bottom: 8)
@@ -102,6 +107,7 @@ struct TasksView: View {
                 try? await Task.sleep(for: .milliseconds(450))
                 await MainActor.run { router.show(Toast(message: OwlFacts.random())) }
             }
+            .settling(after: leaving.count + doneThisWeek.count, $settles)
             .onChange(of: open.count) { old, new in
                 // Inbox zero: the whole list, done.
                 if old > 0, new == 0 {
@@ -257,6 +263,8 @@ struct TaskGroup: Identifiable {
     let kind: Kind
     let tasks: [TaskItem]
     var id: Kind { kind }
+    /// How many are still open.
+    var left: Int { tasks.filter { !$0.isDone }.count }
 
     var title: String {
         switch kind {
@@ -297,7 +305,7 @@ struct TaskGroup: Identifiable {
             let kind: Kind
             if let due = task.dueDate {
                 let day = due.startOfDay
-                if day < today && task.isOverdue { kind = .overdue }
+                if day < today { kind = .overdue }
                 else if day < tomorrow { kind = .today }
                 else if day == tomorrow { kind = .tomorrow }
                 else if day < weekOut { kind = .day(day); dayKinds.insert(day) }
@@ -341,7 +349,7 @@ private struct GroupHeader: View {
     var body: some View {
         if group.kind == .overdue {
             HStack(spacing: 8) {
-                SectionCaps(title: group.title, count: "\(group.tasks.count)", color: Color.alertInk)
+                SectionCaps(title: group.title, count: "\(group.left)", color: Color.alertInk)
                 Button(action: onAction) {
                     Text(String(localized: "All to today"))
                         .font(.allo(size: 13, weight: .heavy, relativeTo: .footnote))
@@ -354,7 +362,7 @@ private struct GroupHeader: View {
             }
         } else {
             let caption: String = subtitle.map { "\(group.title) · \($0)" } ?? group.title
-            SectionCaps(title: caption, count: "\(group.tasks.count)")
+            SectionCaps(title: caption, count: "\(group.left)")
         }
     }
 

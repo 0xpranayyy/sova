@@ -8,11 +8,13 @@ enum TaskAlerts {
     private static var center: UNUserNotificationCenter { .current() }
 
     static func schedule(_ task: TaskItem) {
-        cancel(task)
-        guard !task.isDone, task.hasTime, let due = task.dueDate else { return }
+        center.removePendingNotificationRequests(withIdentifiers: [task.alertID])
+        guard !task.isDone, task.hasTime, let due = task.dueDate else { return clearDelivered(task) }
         let offset = SovaSettings.alertOffset
         let fire = due.addingTimeInterval(-Double(offset) * 60)
+        // Already announced and still open: leave what's on the Lock Screen.
         guard fire > .now else { return }
+        clearDelivered(task)
 
         let content = UNMutableNotificationContent()
         content.title = task.title
@@ -45,6 +47,12 @@ enum TaskAlerts {
 
     static func cancel(_ task: TaskItem) {
         center.removePendingNotificationRequests(withIdentifiers: [task.alertID])
+        clearDelivered(task)
+    }
+
+    /// Takes an alert that already arrived off the Lock Screen.
+    private static func clearDelivered(_ task: TaskItem) {
+        center.removeDeliveredNotifications(withIdentifiers: [task.alertID])
     }
 
     /// Asks once, the first time someone gives a task a time.
@@ -82,6 +90,7 @@ enum SovaRefresh {
     /// which read the store from their own process, see them.
     static func changed(_ context: ModelContext?) {
         if let context, context.hasChanges { try? context.save() }
+        if SovaStore.isExtension { SovaSettings.shared.set(true, forKey: SovaSettings.Key.changedOutside) }
         WidgetCenter.shared.reloadAllTimelines()
         if let context { RitualReminders.resync(in: context) }
         updateBadge(context)

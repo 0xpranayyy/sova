@@ -81,6 +81,19 @@ struct TimelineEntry: Identifiable {
         }
     }
 
+    /// Done, and long enough ago to be tidied away.
+    var isSettled: Bool {
+        switch source {
+        case .task(let t): t.isDone && !t.justFinished
+        case .routine(let r): r.isSettled
+        }
+    }
+
+    var finishedAt: Date? {
+        if case .task(let t) = source { return t.completedAt }
+        return nil
+    }
+
     var isRoutine: Bool {
         if case .routine = source { return true }
         return false
@@ -102,7 +115,7 @@ struct TimelineEntry: Identifiable {
             guard relevant else { continue }
             let section: DaySection
             var key: Double
-            if !task.isDone, let due = task.dueDate, due < Date.now.startOfDay {
+            if !task.isDone || task.justFinished, let due = task.dueDate, due < Date.now.startOfDay {
                 section = .overdue
                 key = due.timeIntervalSince1970 / 60
             } else if task.hasTime, let due = task.dueDate {
@@ -127,3 +140,23 @@ struct TimelineEntry: Identifiable {
     }
 }
 
+
+extension Routine {
+    /// Kept today, and long enough ago to be moved out of the way.
+    var isSettled: Bool {
+        guard let kept = completions.last(where: { $0.isSameDay(as: .now) }) else { return false }
+        return abs(kept.timeIntervalSinceNow) >= TaskItem.settleTime
+    }
+}
+
+extension View {
+    /// Redraws a moment after something is ticked: long enough to see the
+    /// check draw itself, then the row leaves its place.
+    func settling(after done: Int, _ settles: Binding<Int>) -> some View {
+        task(id: done) {
+            try? await Task.sleep(for: .seconds(TaskItem.settleTime + 0.1))
+            guard !Task.isCancelled else { return }
+            withAnimation(.spring(response: 0.5, dampingFraction: 0.86)) { settles.wrappedValue += 1 }
+        }
+    }
+}

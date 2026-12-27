@@ -84,6 +84,9 @@ struct MainTabView: View {
             // Leaving the app: make the widgets and the badge match what just changed.
             if phase == .background { SovaRefresh.changed(context) }
             if phase == .active {
+                SovaStore.catchUp()
+                // Midnight may have passed while Sova slept.
+                if !today.isSameDay(as: .now) { today = Date.now.startOfDay }
                 runPendingAction()
                 WatchLink.shared.push()
                 DailyDigest.refreshSoon()

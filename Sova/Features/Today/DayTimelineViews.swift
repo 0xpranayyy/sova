@@ -207,44 +207,37 @@ struct TimelineSectionHeader: View {
     }
 }
 
-/// A finished part of the day, folded to one line. Tap to open it again.
-struct FoldedSection: View {
-    let section: DaySection
+/// Everything finished today, on one line. Tap to see it.
+struct DoneToday: View {
     let count: Int
-    let onOpen: () -> Void
+    let isOpen: Bool
+    let onTap: () -> Void
 
     var body: some View {
-        Button(action: onOpen) {
-            HStack(spacing: 8) {
-                Color.clear.frame(width: 44 + 8 + 16)
-                HStack(spacing: 8) {
-                    Image(systemName: section.symbol)
-                        .font(.system(size: 12, weight: .heavy))
-                        .foregroundStyle(section.tone.deep)
-                        .frame(width: 24, height: 24)
-                        .background(section.tone.fill, in: .circle)
-                    Text(section.title)
-                        .font(.allo(size: 15, weight: .heavy, relativeTo: .subheadline))
-                        .foregroundStyle(Color.ink)
-                    Text(String(localized: "· all \(count) done"))
-                        .font(.allo(size: 14, weight: .bold, relativeTo: .subheadline))
-                        .foregroundStyle(Color.inkSecondary)
-                    Spacer(minLength: 4)
-                    Image(systemName: "checkmark.seal.fill")
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundStyle(Color.positive)
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 11, weight: .heavy))
-                        .foregroundStyle(Color.inkTertiary)
-                }
-                .padding(.horizontal, 12)
-                .frame(height: 44)
-                .background(Color.surface, in: .capsule)
+        Button(action: onTap) {
+            HStack(spacing: 12) {
+                Image(systemName: "checkmark")
+                    .font(.system(size: 14, weight: .black))
+                    .foregroundStyle(StickerTone.mint.deep)
+                    .frame(width: 32, height: 32)
+                    .background(StickerTone.mint.fill, in: .circle)
+                Text(String(localized: "\(count) done today"))
+                    .font(.allo(size: 17, weight: .heavy, relativeTo: .headline))
+                    .tracking(-0.3)
+                    .foregroundStyle(Color.ink)
+                    .contentTransition(.numericText(value: Double(count)))
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 13, weight: .heavy))
+                    .foregroundStyle(Color.inkTertiary)
+                    .rotationEffect(.degrees(isOpen ? 180 : 0))
             }
+            .padding(.horizontal, 14)
+            .frame(minHeight: 56)
+            .cardBackground()
         }
         .buttonStyle(.pressable)
-        .accessibilityLabel(String(localized: "\(section.title), all \(count) done"))
-        .accessibilityHint(String(localized: "Shows them"))
+        .accessibilityHint(isOpen ? String(localized: "Hides them") : String(localized: "Shows them"))
     }
 }
 

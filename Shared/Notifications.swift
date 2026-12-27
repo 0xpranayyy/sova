@@ -48,9 +48,7 @@ enum NotificationActions {
             guard let task = tasks.first(where: { $0.alertID == taskID }) else { return }
             switch Action(rawValue: action) {
             case .done:
-                task.toggle()
-                task.spawnNextOccurrence()
-                TaskAlerts.cancel(task)
+                task.complete()
             case .snooze:
                 TaskAlerts.snooze(task, minutes: 60)
             case .tomorrow:
@@ -99,16 +97,21 @@ enum RitualReminders {
             + (1...7).map { "sova.ritual.\(routine.entityID).\($0)" }
     }
 
+    /// Takes back every reminder, the ones already on the Lock Screen too.
     static func cancel(_ routine: Routine) {
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ids(routine))
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: ids(routine))
+        center.removeDeliveredNotifications(withIdentifiers: ids(routine))
     }
 
     /// Schedules up to `limit` reminders; returns how many it added.
     @discardableResult
     static func schedule(_ routine: Routine, limit: Int = daysAhead) -> Int {
-        cancel(routine)
-        guard routine.reminderMinutes >= 0, limit > 0 else { return 0 }
         let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: ids(routine))
+        // Kept today: its reminder has nothing left to say.
+        if routine.isDone(on: .now) { center.removeDeliveredNotifications(withIdentifiers: ids(routine)) }
+        guard routine.reminderMinutes >= 0, limit > 0 else { return 0 }
         let today = Date.now.startOfDay
         var added = 0
         for offset in 0..<daysAhead where added < limit {
